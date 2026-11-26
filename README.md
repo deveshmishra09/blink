@@ -1,6 +1,15 @@
 # blink
 
-A new Flutter project.
+Blink is a Flutter app for scheduling and customizing breaks.
+
+## Source layout
+
+- `lib/main.dart` starts the app; `lib/app/` contains the root app widget.
+- `lib/features/breaks/data/` contains the native platform-channel adapter.
+- `lib/features/breaks/domain/` contains working-hours schedule logic.
+- `lib/features/breaks/presentation/` contains the home screen, its settings
+  tabs, and break UI widgets.
+- `test/features/` contains focused tests for break-domain behavior.
 
 ## Getting Started
 

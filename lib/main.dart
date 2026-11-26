@@ -1,23 +1,8 @@
-import 'package:blink/screens/home_page.dart';
+import 'package:blink/app/blink_app.dart';
 import 'package:flutter/material.dart';
+
+export 'package:blink/app/blink_app.dart';
 
 void main() {
   runApp(const MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'BLINK',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const HomePage(title: 'BLINK'),
-    );
-  }
 }
