@@ -48,6 +48,44 @@ void main() {
     );
   });
 
+  test('multiple schedules allow breaks during any configured range', () {
+    const schedules = [
+      {'startH': '09', 'startM': '00', 'endH': '12', 'endM': '00'},
+      {'startH': '13', 'startM': '00', 'endH': '17', 'endM': '00'},
+    ];
+
+    expect(
+      WorkingHoursSchedule.isWithinAny(
+        now: DateTime(2026, 11, 27, 14),
+        enabled: true,
+        dayEnabled: true,
+        schedules: schedules,
+      ),
+      isTrue,
+    );
+    expect(
+      WorkingHoursSchedule.isWithinAny(
+        now: DateTime(2026, 11, 27, 12, 30),
+        enabled: true,
+        dayEnabled: true,
+        schedules: schedules,
+      ),
+      isFalse,
+    );
+  });
+
+  test('an enabled day with no schedule is outside working hours', () {
+    expect(
+      WorkingHoursSchedule.isWithinAny(
+        now: DateTime(2026, 11, 27, 14),
+        enabled: true,
+        dayEnabled: true,
+        schedules: const <Map<String, String>>[],
+      ),
+      isFalse,
+    );
+  });
+
   test('overnight schedules span midnight', () {
     expect(
       WorkingHoursSchedule.isWithin(

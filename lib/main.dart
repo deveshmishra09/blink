@@ -1,5 +1,5 @@
 import 'package:blink/app/blink_app.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:blink/app/blink_app.dart';
 

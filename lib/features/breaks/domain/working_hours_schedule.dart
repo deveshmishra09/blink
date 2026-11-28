@@ -1,4 +1,27 @@
 class WorkingHoursSchedule {
+  static bool isWithinAny({
+    required DateTime now,
+    required bool enabled,
+    required bool dayEnabled,
+    required List<Map<String, String>> schedules,
+  }) {
+    if (!enabled) {
+      return true;
+    }
+    if (!dayEnabled) {
+      return false;
+    }
+
+    return schedules.any(
+      (schedule) => isWithin(
+        now: now,
+        enabled: true,
+        dayEnabled: true,
+        schedule: schedule,
+      ),
+    );
+  }
+
   static bool isWithin({
     required DateTime now,
     required bool enabled,

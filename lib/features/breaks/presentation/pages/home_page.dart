@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:blink/features/breaks/data/break_platform_service.dart';
 import 'package:blink/features/breaks/domain/working_hours_schedule.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 part '../tabs/general_tab.dart';
@@ -69,14 +69,28 @@ class _HomePageState extends State<HomePage> {
     'System',
   ];
 
-  final Map<String, Map<String, String>> _daySchedules = {
-    'Monday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
-    'Tuesday': {'startH': '09', 'startM': '00', 'endH': '17', 'endM': '00'},
-    'Wednesday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
-    'Thursday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
-    'Friday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
-    'Saturday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
-    'Sunday': {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+  final Map<String, List<Map<String, String>>> _daySchedules = {
+    'Monday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
+    'Tuesday': [
+      {'startH': '09', 'startM': '00', 'endH': '17', 'endM': '00'},
+    ],
+    'Wednesday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
+    'Thursday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
+    'Friday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
+    'Saturday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
+    'Sunday': [
+      {'startH': '18', 'startM': '12', 'endH': '18', 'endM': '30'},
+    ],
   };
 
   bool _workingHoursEnable = false;
@@ -221,11 +235,11 @@ class _HomePageState extends State<HomePage> {
     ];
     final now = DateTime.now();
     final dayName = dayNames[now.weekday - 1];
-    return WorkingHoursSchedule.isWithin(
+    return WorkingHoursSchedule.isWithinAny(
       now: now,
       enabled: _workingHoursEnable,
       dayEnabled: _switchStates[dayName] ?? false,
-      schedule: _daySchedules[dayName]!,
+      schedules: _daySchedules[dayName]!,
     );
   }
 
