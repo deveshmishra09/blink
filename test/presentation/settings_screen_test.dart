@@ -136,4 +136,33 @@ void main() {
     await reveal(tester, find.textContaining('Autostart'));
     expect(find.textContaining('Autostart'), findsOneWidget);
   });
+
+  testWidgets('working hours: enable a day, add and remove ranges', (
+    tester,
+  ) async {
+    final bridge = FakeBridge();
+    await pumpWith(tester, bridge, child: const SettingsScreen());
+    await openTab(tester, 'Working Hours');
+    // Monday has one range: no remove button (last range stays).
+    expect(find.bySemanticsLabel('Remove range'), findsNothing);
+    await reveal(tester, find.bySemanticsLabel('Sunday'));
+    await tester.tap(find.bySemanticsLabel('Sunday'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(bridge.saved.hoursFor(Weekday.sunday).enabled, isTrue);
+    expect(bridge.saved.hoursFor(Weekday.sunday).ranges, [defaultWorkingRange]);
+
+    await reveal(tester, find.text('Add More').first);
+    await tester.tap(find.text('Add More').first);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Remove range'), findsWidgets);
+    await tester.ensureVisible(find.bySemanticsLabel('Remove range').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Remove range').first);
+    await tester.pumpAndSettle();
+    // Back to the saved ranges: nothing to save.
+    expect(find.text('Save'), findsNothing);
+    expect(find.bySemanticsLabel('Remove range'), findsNothing);
+  });
 }

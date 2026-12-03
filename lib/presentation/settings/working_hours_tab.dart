@@ -2,11 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
 import '../../domain/working_hours.dart';
+import '../../vendor/portal_labs/slot_picker_interaction/models/slot_picker_item.dart';
+import '../../vendor/portal_labs/slot_picker_interaction/models/slot_picker_style.dart';
+import '../../vendor/portal_labs/slot_picker_interaction/slot_picker_interaction.dart';
 import '../widgets/settings_card.dart';
-import '../widgets/time_input.dart';
 import 'settings_screen.dart';
 
-/// Working Hours tab (PRD FR-UI-7, Study 6.3).
+TimeOfDay _time(int minutes) =>
+    TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+
+int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+/// Working Hours tab (PRD FR-UI-7, Study 6.3), drawn with the vendored
+/// portal_labs slot picker; BreakTimer's range rules are applied here.
 class WorkingHoursTab extends StatelessWidget {
   const WorkingHoursTab({
     required this.draft,
@@ -17,10 +25,29 @@ class WorkingHoursTab extends StatelessWidget {
   final Settings draft;
   final SettingsEdit onChanged;
 
+  void _setRanges(Weekday day, List<WorkingHoursRange> ranges) => onChanged(
+    draft.withDay(day, draft.hoursFor(day).copyWith(ranges: ranges)),
+  );
+
+  Future<void> _openCopy(BuildContext context, Weekday day) async {
+    final chosen = await showModalBottomSheet<Set<Weekday>>(
+      context: context,
+      builder: (_) => _CopySheet(from: day),
+    );
+    if (chosen == null || chosen.isEmpty) return;
+    var next = draft;
+    for (final target in chosen) {
+      next = next.withDay(target, draft.hoursFor(day));
+    }
+    onChanged(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = draft;
     final on = d.workingHoursEnabled && d.breaksEnabled;
+    final scheme = Theme.of(context).colorScheme;
+    const days = Weekday.values;
     return SettingsTabBody(
       children: [
         SettingsCard(
@@ -30,136 +57,74 @@ class WorkingHoursTab extends StatelessWidget {
           switchEnabled: d.breaksEnabled,
           onChanged: (v) => onChanged(d.copyWith(workingHoursEnabled: v)),
           children: [
-            for (final day in Weekday.values)
-              _DayEditor(
-                day: day,
-                hours: d.hoursFor(day),
-                enabled: on,
-                onChanged: (h) => onChanged(d.withDay(day, h)),
-                onCopy: (days) {
-                  var next = d;
-                  for (final target in days) {
-                    next = next.withDay(target, d.hoursFor(day));
-                  }
-                  onChanged(next);
-                },
+            SlotPickerInteraction(
+              enabled: on,
+              enableSmartValidation: false,
+              // BreakTimer allows overlapping ranges.
+              enableOverlapDetection: false,
+              style: SlotPickerStyle(
+                collapsedBackgroundColor: scheme.surfaceContainerLow,
+                expandedBackgroundColor: scheme.surfaceContainerHigh,
+                labelColor: scheme.onSurface,
+                secondaryLabelColor: scheme.onSurfaceVariant,
+                slotTextColor: scheme.onSurface,
+                activeSwitchColor: scheme.primary,
+                inactiveSwitchColor: scheme.outline,
+                inputFillColor: scheme.surface,
+                inputBorder: Border.all(color: scheme.outlineVariant),
+                errorColor: scheme.error,
+                dividerColor: scheme.outlineVariant,
+                removeIconColor: scheme.onSurfaceVariant,
+                removeButtonBackgroundColor: scheme.surfaceContainerHighest,
+                addButtonColor: scheme.surfaceContainerHighest,
+                shadows: const [],
               ),
+              items: [
+                for (final day in days)
+                  SlotPickerItem(
+                    title: day.label,
+                    isEnabled: d.hoursFor(day).enabled,
+                    slots: [
+                      for (final r in d.hoursFor(day).ranges)
+                        SlotRange(
+                          startTime: _time(r.fromMinutes),
+                          endTime: _time(r.toMinutes),
+                        ),
+                    ],
+                  ),
+              ],
+              onItemToggle: (i, enabled) => onChanged(
+                d.withDay(
+                  days[i],
+                  d.hoursFor(days[i]).copyWith(enabled: enabled),
+                ),
+              ),
+              onAddSlot: (i) => _setRanges(days[i], [
+                ...d.hoursFor(days[i]).ranges,
+                defaultWorkingRange,
+              ]),
+              onRemoveSlot: (i, j) => _setRanges(
+                days[i],
+                [...d.hoursFor(days[i]).ranges]..removeAt(j),
+              ),
+              onSlotChanged: (i, j, range) {
+                final ranges = [...d.hoursFor(days[i]).ranges];
+                final old = ranges[j];
+                final from = _minutes(range.startTime);
+                ranges[j] = from != old.fromMinutes
+                    ? withStart(old, from)
+                    : withEnd(old, _minutes(range.endTime));
+                _setRanges(days[i], ranges);
+              },
+              itemActionBuilder: (i) => IconButton(
+                tooltip: 'Copy to other days',
+                onPressed: () => _openCopy(context, days[i]),
+                icon: const Icon(Icons.copy_outlined),
+              ),
+            ),
           ],
         ),
       ],
-    );
-  }
-}
-
-class _DayEditor extends StatelessWidget {
-  const _DayEditor({
-    required this.day,
-    required this.hours,
-    required this.enabled,
-    required this.onChanged,
-    required this.onCopy,
-  });
-
-  final Weekday day;
-  final WorkingHours hours;
-  final bool enabled;
-  final ValueChanged<WorkingHours> onChanged;
-  final ValueChanged<Set<Weekday>> onCopy;
-
-  void _setRange(int i, WorkingHoursRange r) =>
-      onChanged(hours.copyWith(ranges: [...hours.ranges]..[i] = r));
-
-  Future<void> _openCopy(BuildContext context) async {
-    final chosen = await showModalBottomSheet<Set<Weekday>>(
-      context: context,
-      builder: (_) => _CopySheet(from: day),
-    );
-    if (chosen != null && chosen.isNotEmpty) onCopy(chosen);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Switch(
-                key: ValueKey('day-${day.key}'),
-                value: hours.enabled,
-                onChanged: enabled
-                    ? (v) => onChanged(hours.copyWith(enabled: v))
-                    : null,
-              ),
-              const SizedBox(width: 8),
-              Text(day.label, style: Theme.of(context).textTheme.titleSmall),
-            ],
-          ),
-          if (hours.enabled)
-            for (var i = 0; i < hours.ranges.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(left: 8, top: 8),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    TimeInput(
-                      label: '${day.label} range ${i + 1} start',
-                      precision: TimePrecision.minutes,
-                      enabled: enabled,
-                      seconds: hours.ranges[i].fromMinutes * 60,
-                      onChanged: (s) =>
-                          _setRange(i, withStart(hours.ranges[i], s ~/ 60)),
-                    ),
-                    const Text('to'),
-                    TimeInput(
-                      label: '${day.label} range ${i + 1} end',
-                      precision: TimePrecision.minutes,
-                      enabled: enabled,
-                      seconds: hours.ranges[i].toMinutes * 60,
-                      onChanged: (s) =>
-                          _setRange(i, withEnd(hours.ranges[i], s ~/ 60)),
-                    ),
-                    if (i == 0) ...[
-                      IconButton(
-                        tooltip: 'Add range',
-                        onPressed: enabled
-                            ? () => onChanged(
-                                hours.copyWith(
-                                  ranges: [
-                                    ...hours.ranges,
-                                    defaultWorkingRange,
-                                  ],
-                                ),
-                              )
-                            : null,
-                        icon: const Icon(Icons.add),
-                      ),
-                      IconButton(
-                        tooltip: 'Copy to other days',
-                        onPressed: enabled ? () => _openCopy(context) : null,
-                        icon: const Icon(Icons.copy_outlined),
-                      ),
-                    ] else
-                      IconButton(
-                        tooltip: 'Remove range',
-                        onPressed: enabled
-                            ? () => onChanged(
-                                hours.copyWith(
-                                  ranges: [...hours.ranges]..removeAt(i),
-                                ),
-                              )
-                            : null,
-                        icon: const Icon(Icons.close),
-                      ),
-                  ],
-                ),
-              ),
-        ],
-      ),
     );
   }
 }
