@@ -32,7 +32,32 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: flutter test
+        # Goldens are rendered on macOS; see the goldens job.
+        run: flutter test --exclude-tags golden
+
+  goldens:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Golden tests
+        run: flutter test --tags golden
+
+      - name: Upload failures
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: golden-failures
+          path: test/golden/failures/
 
   build-android:
     runs-on: ubuntu-latest
