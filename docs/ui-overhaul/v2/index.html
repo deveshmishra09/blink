@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blink UI overhaul — concept v2 (smart-home direction)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* -----------------------------------------------------------------------
+   Blink v2 tokens. Greys are ink at alphas (docs/design-system, Glaze).
+   One highlight, used only to mean "on / active / progress".
+   Shape lock: controls and icon buttons are pills or circles; tiles and
+   cards 28; inputs and small cards 20; sheets 32 (top corners).
+   ----------------------------------------------------------------------- */
+:root {
+  --font: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pill: 999px; --r-tile: 28px; --r-inner: 20px; --r-sheet: 32px;
+  --hi: #D4F06B; --on-hi: #151A05;            /* default: Lime */
+}
+body[data-accent="sage"] { --hi: #A9C2A0; --on-hi: #11200F; }
+body[data-accent="sand"] { --hi: #D9B98A; --on-hi: #2A1C08; }
+body[data-accent="teal"] { --hi: #6FDCC2; --on-hi: #05302A; }
+
+.light {
+  --ink: 5 5 5;
+  --page: #E9E7E2; --tile: #F6F5F2; --raised: #FFFFFF; --sunk: rgb(5 5 5 / .05);
+  --text-1: rgb(5 5 5 / .86); --text-2: rgb(5 5 5 / .60); --text-3: rgb(5 5 5 / .42);
+  --line: rgb(5 5 5 / .08); --line-strong: rgb(5 5 5 / .16);
+  --solid: #111111; --on-solid: #FFFFFF; --scrim: rgb(5 5 5 / .28);
+  --tick: rgb(5 5 5 / .14);
+}
+.dark {
+  --ink: 244 244 243;
+  --page: #0D0D0D; --tile: #1A1A1A; --raised: #242424; --sunk: rgb(244 244 243 / .06);
+  --text-1: #F4F4F3; --text-2: rgb(244 244 243 / .62); --text-3: rgb(244 244 243 / .42);
+  --line: rgb(244 244 243 / .08); --line-strong: rgb(244 244 243 / .18);
+  --solid: #F4F4F3; --on-solid: #0D0D0D; --scrim: rgb(0 0 0 / .6);
+  --tick: rgb(244 244 243 / .16);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); background: #DCDAD5; color: #151515; -webkit-font-smoothing: antialiased; }
+.doc { max-width: 1240px; margin: 0 auto; padding: 48px 32px 96px; }
+.doc > h1 { font-size: 44px; font-weight: 400; letter-spacing: -0.03em; margin: 0 0 8px; }
+.doc > h2 { font-size: 28px; font-weight: 400; letter-spacing: -0.025em; margin: 72px 0 8px; padding-top: 24px; border-top: 1px solid rgb(5 5 5 / .12); }
+.doc > h3 { font-size: 18px; font-weight: 500; margin: 32px 0 8px; }
+.doc > p, .doc > ul > li, .doc > ol > li { font-size: 15px; line-height: 1.6; color: rgb(5 5 5 / .78); max-width: 840px; }
+.lede { font-size: 19px !important; color: rgb(5 5 5 / .6) !important; }
+.badge { display: inline-block; font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 999px; background: #111; color: #fff; margin-right: 6px; }
+.badge.soft { background: rgb(5 5 5 / .08); color: #111; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 12px 0; background: #F6F5F2; border-radius: 16px; overflow: hidden; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid rgb(5 5 5 / .07); vertical-align: top; }
+th { font-weight: 500; color: rgb(5 5 5 / .6); }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: rgb(5 5 5 / .07); padding: 1px 5px; border-radius: 6px; }
+.toc { columns: 2; font-size: 15px; }
+.toc a { color: #111; }
+.controls { position: sticky; top: 0; z-index: 20; background: rgb(220 218 213 / .92); backdrop-filter: blur(10px); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+.controls button { font: inherit; border: 0; background: #F6F5F2; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.controls button[aria-pressed="true"] { background: #111; color: #fff; }
+.controls .sep { width: 1px; height: 22px; background: rgb(5 5 5 / .15); margin: 0 6px; }
+.controls .acc { display: inline-flex; align-items: center; gap: 6px; }
+.controls .acc i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.refs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.refs img { width: 100%; height: 190px; object-fit: cover; border-radius: 14px; }
+.refs figcaption { font-size: 12px; color: rgb(5 5 5 / .6); margin-top: 4px; }
+
+.gallery { display: flex; flex-wrap: wrap; gap: 64px 28px; margin-top: 16px; }
+.shot { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.shot figcaption { font-size: 13px; color: rgb(5 5 5 / .62); max-width: 330px; line-height: 1.45; }
+.shot figcaption b { color: #111; font-weight: 500; }
+.pair { display: flex; gap: 16px; }
+body.only-light .pair > .dark, body.only-dark .pair > .light { display: none; }
+
+/* ---------- Phone ---------- */
+.phone { width: 320px; height: 693px; border-radius: 40px; background: var(--page); color: var(--text-1); position: relative; overflow: hidden; box-shadow: 0 0 0 7px #101010, 0 22px 50px rgba(0,0,0,.28); font-size: 14px; display: flex; flex-direction: column; }
+.status { position: relative; z-index: 5; height: 34px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 2px 24px 0; font-size: 12.5px; font-weight: 500; }
+.gesture { position: absolute; z-index: 6; bottom: 7px; left: 50%; transform: translateX(-50%); width: 108px; height: 4px; border-radius: 4px; background: var(--text-1); opacity: .35; }
+.top { display: flex; align-items: center; gap: 8px; padding: 6px 16px 0; flex: none; }
+.top .grow { flex: 1; }
+.cbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: var(--text-1); flex: none; }
+.cbtn.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cbtn.solid { background: var(--solid); color: var(--on-solid); }
+.cbtn.hi { background: var(--hi); color: var(--on-hi); }
+.cbtn svg, .ic { width: 20px; height: 20px; fill: currentColor; }
+.scroll { flex: 1; overflow: hidden; padding: 10px 14px 96px; display: flex; flex-direction: column; gap: 10px; }
+.scroll > * { flex-shrink: 0; }
+.eyebrow { font-size: 13px; color: var(--text-2); padding: 0 6px; }
+.h-title { font-size: 34px; font-weight: 300; letter-spacing: -0.035em; line-height: 1.08; padding: 0 6px; }
+.h-title b { font-weight: 400; }
+
+.tile { background: var(--tile); border-radius: var(--r-tile); padding: 14px; position: relative; }
+.tile.hi { background: var(--hi); color: var(--on-hi); --text-2: rgb(0 0 0 / .62); --text-3: rgb(0 0 0 / .45); }
+.tile .lbl { font-size: 14px; font-weight: 500; letter-spacing: -0.005em; }
+.tile .sub { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.tile .big { font-size: 26px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tile .icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: var(--text-1); }
+.tile.hi .icon { background: rgb(255 255 255 / .55); color: var(--on-hi); }
+.tile .icon svg { width: 20px; height: 20px; fill: currentColor; }
+.bento { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bento .tile { min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; }
+.tile .row { display: flex; justify-content: space-between; align-items: flex-start; }
+
+/* Toggle in the reference style: a pill with a solid knob */
+.tg { width: 52px; height: 30px; border-radius: 999px; background: var(--sunk); position: relative; flex: none; box-shadow: inset 0 0 0 1px var(--line); }
+.tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.tg.on { background: var(--raised); }
+.dark .tg:not(.on)::after { background: rgb(244 244 243 / .5); }
+.tg.on::after { left: 25px; background: var(--solid); }
+.tile.hi .tg.on { background: rgb(255 255 255 / .6); }
+.tile.hi .tg.on::after { background: #111; }
+
+/* Tick dial (from the climate reference): 270 degrees of ticks */
+.dial.sm { zoom: .8; }
+.dial { position: relative; width: 270px; height: 236px; margin: 0 auto; }
+.dial svg.ticks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dial .center { position: absolute; left: 0; right: 0; top: 64px; text-align: center; }
+.dial .num { font-size: 60px; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; line-height: 1; }
+.dial .cap { font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
+.dial .pm { position: absolute; bottom: 12px; display: flex; gap: 0; left: 0; right: 0; justify-content: space-between; padding: 0 18px; }
+.dial .scale { position: absolute; bottom: 2px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 46px; font-size: 11px; color: var(--text-3); }
+
+.cta { height: 60px; border-radius: 999px; background: var(--solid); color: var(--on-solid); display: flex; align-items: center; padding: 0 8px 0 24px; font-weight: 500; font-size: 15px; gap: 10px; }
+.cta .grow { flex: 1; }
+.cta .knob { width: 46px; height: 46px; border-radius: 50%; background: var(--hi); color: var(--on-hi); display: grid; place-items: center; }
+.cta .knob svg { width: 20px; height: 20px; fill: currentColor; }
+.cta.quiet { background: var(--tile); color: var(--text-1); }
+.cta.quiet .knob { background: var(--raised); color: var(--text-1); }
+
+.swipe { height: 62px; border-radius: 999px; background: rgb(255 255 255 / .1); display: flex; align-items: center; padding: 6px; gap: 10px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.swipe .knob { width: 50px; height: 50px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
+.swipe .knob svg { width: 20px; height: 20px; fill: currentColor; }
+.swipe .t { flex: 1; text-align: center; font-size: 14.5px; opacity: .75; }
+.swipe .arrows { letter-spacing: -2px; opacity: .5; padding-right: 18px; font-size: 16px; }
+
+/* Content fades under the floating tab bar */
+.fadeout { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(to bottom, transparent, var(--page) 62%); pointer-events: none; }
+/* Floating tab bar (from the Homely reference) */
+.tabbar { position: absolute; z-index: 4; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: rgb(var(--ink) / .07); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--line); }
+.light .tabbar { background: #FFFFFF; box-shadow: 0 6px 20px rgb(5 5 5 / .12); }
+.dark .tabbar { background: #242424; box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.tabbar span { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+.tabbar span.on { background: var(--solid); color: var(--on-solid); }
+.tabbar svg { width: 21px; height: 21px; fill: currentColor; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; background: var(--tile); color: var(--text-1); white-space: nowrap; }
+.chip.on { background: var(--solid); color: var(--on-solid); }
+.chip.hi { background: var(--hi); color: var(--on-hi); }
+
+.value-card { display: flex; align-items: center; gap: 10px; }
+.value-card .txt { flex: 1; }
+.value-card .v { font-size: 30px; font-weight: 300; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.value-card .v small { font-size: 15px; letter-spacing: 0; color: var(--text-2); margin-left: 3px; }
+
+.seg { display: flex; padding: 4px; border-radius: 999px; background: var(--sunk); }
+.seg span { flex: 1; height: 38px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; color: var(--text-2); }
+.seg span.on { background: var(--raised); color: var(--text-1); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 500; }
+
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.week span { height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 500; background: var(--raised); color: var(--text-2); }
+.week span.on { background: var(--solid); color: var(--on-solid); }
+.week span.sel { background: var(--hi); color: var(--on-hi); }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 8px; font-size: 11px; color: var(--text-3); }
+.bar .tr { height: 14px; border-radius: 999px; background: var(--sunk); position: relative; }
+.bar .tr i { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--solid); }
+.bar.sel .tr i { background: var(--hi); }
+.fromto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fromto div { background: var(--raised); border-radius: var(--r-inner); padding: 10px 14px; }
+.fromto small { display: block; font-size: 11.5px; color: var(--text-2); }
+.fromto b { font-size: 22px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+.slider { height: 56px; border-radius: 999px; background: var(--tile); display: flex; align-items: center; gap: 10px; padding: 0 18px; }
+.slider .tr { flex: 1; height: 4px; border-radius: 4px; background: var(--line-strong); position: relative; }
+.slider .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--solid); }
+.slider .tr b { position: absolute; top: -9px; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 4px rgba(0,0,0,.25), inset 0 0 0 6px var(--solid); }
+.slider svg { width: 18px; height: 18px; fill: var(--text-2); }
+
+.scenes { display: flex; justify-content: space-between; }
+.scene { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-2); }
+.scene .c { width: 50px; height: 50px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-1); }
+.scene .c svg { width: 22px; height: 22px; fill: currentColor; }
+.scene.on .c { background: var(--solid); color: var(--on-solid); }
+.scene.on { color: var(--text-1); }
+
+.list { background: var(--tile); border-radius: var(--r-tile); overflow: hidden; }
+.li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 58px; }
+.li + .li { border-top: 1px solid var(--line); }
+.li .icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); flex: none; }
+.li .icon svg { width: 19px; height: 19px; fill: currentColor; }
+.li .t { font-size: 14.5px; }
+.li .s { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+.li .txt { flex: 1; min-width: 0; }
+.li .chev { width: 18px; height: 18px; fill: var(--text-3); }
+.li .tag { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--hi); color: var(--on-hi); }
+.li .tag.off { background: var(--sunk); color: var(--text-2); }
+.section { font-size: 13px; color: var(--text-2); padding: 8px 8px 0; }
+
+.sheet { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; background: var(--page); border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: 10px 16px 30px; }
+.scrim { position: absolute; z-index: 6; inset: 0; background: var(--scrim); }
+.handle { width: 36px; height: 4px; border-radius: 4px; background: var(--text-3); margin: 4px auto 16px; opacity: .6; }
+.sheet .h { font-size: 22px; font-weight: 400; letter-spacing: -0.025em; padding: 0 4px 4px; }
+.sheet .p { font-size: 13px; color: var(--text-2); padding: 0 4px 14px; line-height: 1.45; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt { height: 74px; border-radius: var(--r-inner); background: var(--tile); padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.opt b { font-size: 22px; font-weight: 300; letter-spacing: -0.03em; }
+.opt small { font-size: 11.5px; color: var(--text-2); }
+.wheel { text-align: center; padding: 6px 0 14px; }
+.wheel .ghost { font-size: 38px; font-weight: 300; color: var(--text-3); opacity: .45; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.wheel .cur { font-size: 72px; font-weight: 300; letter-spacing: -0.05em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+
+/* Overlay surfaces */
+.wall { position: absolute; inset: 0; background: linear-gradient(170deg, #E4E1DA 0%, #D6D2C9 100%); }
+.dark .wall { background: linear-gradient(170deg, #202020 0%, #121212 100%); }
+.fake { position: absolute; inset: 34px 0 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.fake div { height: 62px; border-radius: 18px; background: rgb(255 255 255 / .55); }
+.dark .fake div { background: rgb(255 255 255 / .05); }
+.strip { position: absolute; z-index: 3; left: 10px; right: 10px; top: 44px; border-radius: 30px; background: #141414; color: #F4F4F3; padding: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.32); overflow: hidden; }
+.strip .r1 { display: flex; align-items: center; gap: 12px; padding: 2px 4px 0 2px; }
+.strip .eye { width: 44px; height: 44px; border-radius: 50%; background: var(--hi); color: var(--on-hi); display: grid; place-items: center; flex: none; }
+.strip .eye svg { width: 22px; height: 22px; fill: currentColor; }
+.strip .t { font-size: 15px; font-weight: 500; }
+.strip .s { font-size: 12px; opacity: .6; margin-top: 2px; }
+.strip .r2 { display: flex; gap: 8px; margin-top: 12px; }
+.strip .r2 span { flex: 1; height: 42px; border-radius: 999px; display: grid; place-items: center; font-size: 13.5px; background: rgb(255 255 255 / .09); }
+.strip .r2 span.go { background: #F4F4F3; color: #111; font-weight: 500; }
+.strip .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .08); }
+.strip .prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--hi); }
+
+.brk { position: absolute; inset: 0; z-index: 2; background: #0E0E0E; color: #F4F4F3; display: flex; flex-direction: column; padding: 60px 22px 34px; --text-2: rgb(244 244 243 / .6); --text-3: rgb(244 244 243 / .4); --tick: rgb(244 244 243 / .16); }
+.brk .k { font-size: 13px; opacity: .6; text-align: center; }
+.brk .title { font-size: 30px; font-weight: 300; letter-spacing: -0.035em; text-align: center; margin-top: 6px; }
+.brk .msg { font-size: 15px; line-height: 1.55; opacity: .72; text-align: center; margin: 14px 0 0; }
+.brk .grow { flex: 1; }
+.phone:has(.brk) .status { color: #F4F4F3; }
+.phone:has(.brk) .gesture { background: #F4F4F3; }
+
+.cardmode { position: absolute; z-index: 3; left: 12px; right: 12px; top: 176px; border-radius: 30px; background: #141414; color: #F4F4F3; padding: 20px; box-shadow: 0 18px 44px rgba(0,0,0,.36); }
+.cardmode .row { display: flex; justify-content: space-between; align-items: center; }
+.cardmode .t { font-size: 20px; font-weight: 400; letter-spacing: -0.02em; }
+.cardmode .num { font-size: 40px; font-weight: 300; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.cardmode .m { font-size: 13.5px; opacity: .7; line-height: 1.5; margin: 6px 0 16px; }
+.cardmode .pb { height: 4px; border-radius: 4px; background: rgb(255 255 255 / .1); }
+.cardmode .pb i { display: block; height: 100%; width: 38%; border-radius: 4px; background: var(--hi); }
+.cardmode .end { margin-top: 16px; height: 44px; border-radius: 999px; background: rgb(255 255 255 / .09); display: grid; place-items: center; font-size: 13.5px; }
+
+.shade { position: absolute; inset: 0; padding: 42px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--page); }
+.qs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.qs div { height: 66px; border-radius: 22px; background: var(--tile); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 13px; }
+.qs div.on { background: var(--hi); color: var(--on-hi); }
+.qs svg { width: 22px; height: 22px; fill: currentColor; }
+.qs small { display: block; font-size: 11.5px; opacity: .7; }
+.ntf { background: var(--tile); border-radius: 24px; padding: 14px 16px; }
+.ntf .a { font-size: 11.5px; color: var(--text-2); display: flex; gap: 6px; align-items: center; }
+.ntf .a svg { width: 14px; height: 14px; fill: currentColor; }
+.ntf .t { font-weight: 500; margin-top: 6px; }
+.ntf .b { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.ntf .acts { display: flex; gap: 6px; margin-top: 10px; }
+.ntf .acts span { height: 32px; padding: 0 12px; border-radius: 999px; background: var(--raised); display: grid; place-items: center; font-size: 12.5px; white-space: nowrap; }
+
+.ob { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 46px 16px 30px; }
+.ob .hero { flex: 1; border-radius: 34px; background: var(--tile); position: relative; overflow: hidden; display: grid; place-items: center; }
+.ob .copy { padding: 22px 8px 18px; }
+.ob .copy h4 { font-size: 32px; font-weight: 300; letter-spacing: -0.035em; line-height: 1.08; margin: 0 0 10px; }
+.ob .copy p { margin: 0; font-size: 14px; color: var(--text-2); line-height: 1.5; }
+.ob .steps { display: flex; gap: 5px; padding: 0 8px 14px; }
+.ob .steps i { height: 4px; flex: 1; border-radius: 4px; background: var(--line-strong); }
+.ob .steps i.on { background: var(--solid); }
+.perm { display: flex; align-items: center; gap: 12px; background: var(--raised); border-radius: var(--r-inner); padding: 12px 14px; width: 82%; }
+.perm .icon { width: 40px; height: 40px; border-radius: 50%; background: var(--sunk); display: grid; place-items: center; }
+.perm .icon svg { width: 20px; height: 20px; fill: var(--text-1); }
+.perm b { font-weight: 500; font-size: 14px; display: block; }
+.perm small { font-size: 12px; color: var(--text-2); }
+
+.preview { border-radius: var(--r-tile); background: #141414; color: #F4F4F3; padding: 16px; height: 168px; position: relative; overflow: hidden; }
+.preview .t { font-size: 20px; font-weight: 300; letter-spacing: -0.03em; }
+.preview .m { font-size: 12px; opacity: .65; margin-top: 4px; }
+.preview .n { position: absolute; right: 16px; bottom: 12px; font-size: 44px; font-weight: 300; letter-spacing: -0.05em; }
+.preview .pb { position: absolute; left: 16px; bottom: 22px; width: 120px; height: 4px; border-radius: 4px; background: rgb(255 255 255 / .12); }
+.preview .pb i { display: block; height: 100%; width: 40%; border-radius: 4px; background: var(--hi); }
+.swatches { display: flex; gap: 8px; }
+.swatches i { width: 40px; height: 40px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.swatches i.sel { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--text-1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .breathe { animation: breathe 8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes breathe { 0%, 100% { transform: scale(.84); } 50% { transform: scale(1); } }
+}
+</style>
+</head>
+<body data-accent="lime">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 11h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zm10 0h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zM4 21h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zm10 0h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37-1.34-1.34a.996.996 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 0 0 0-1.41z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A6.995 6.995 0 0 1 7.58 6.58L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></symbol>
+  <symbol id="i-snooze" viewBox="0 0 24 24"><path d="M7.88 3.39 6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7zm-3-9h3.63L9 15.2V17h6v-2h-3.63L15 10.8V9H9v2z"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-bell2" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm0 19a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2v4H3zm4-4h2v12H7zm4-4h2v16h-2zm4 6h2v6h-2zm4-2h2v10h-2z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.69 6.34 8.35a8 8 0 1 0 11.31 0L12 2.69z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6.2 4.5 2.4 7.3-6.2-4.5L5.8 21l2.4-7.3L2 9.2h7.6z"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z"/></symbol>
+</defs></svg>
+
+<div class="doc">
+  <p><span class="badge">Concept v2 · smart-home direction</span><span class="badge soft">Replaces v1 · awaiting approval</span></p>
+  <h1>Blink, as a device you control</h1>
+  <p class="lede">Your references treat a thermostat, a lamp and a lock as calm objects: one big dial or value, a bento of tiles, round controls, one highlight colour that means "on". Blink is the same kind of thing: a timer with a state, a schedule and a few switches. v2 designs it that way.</p>
+
+  <div class="controls" role="group" aria-label="Display">
+    <span>Show</span>
+    <button type="button" data-mode="both" aria-pressed="true">Light and dark</button>
+    <button type="button" data-mode="light" aria-pressed="false">Light</button>
+    <button type="button" data-mode="dark" aria-pressed="false">Dark</button>
+    <span class="sep"></span><span>Highlight</span>
+    <button type="button" class="acc" data-accent="lime" aria-pressed="true"><i style="background:#D4F06B"></i>Lime</button>
+    <button type="button" class="acc" data-accent="sage" aria-pressed="false"><i style="background:#A9C2A0"></i>Sage</button>
+    <button type="button" class="acc" data-accent="sand" aria-pressed="false"><i style="background:#D9B98A"></i>Sand</button>
+    <button type="button" class="acc" data-accent="teal" aria-pressed="false"><i style="background:#6FDCC2"></i>Teal</button>
+  </div>
+
+  <ol class="toc">
+    <li><a href="#refs">What the references teach</a></li>
+    <li><a href="#system">System: colour, type, shape</a></li>
+    <li><a href="#nav">Structure and navigation</a></li>
+    <li><a href="#onboarding">Onboarding</a></li>
+    <li><a href="#home">Home dashboard</a></li>
+    <li><a href="#schedule">Schedule</a></li>
+    <li><a href="#look">Break look and sound</a></li>
+    <li><a href="#settings">Settings</a></li>
+    <li><a href="#overlay">Break overlay</a></li>
+    <li><a href="#shade">Shade and tile</a></li>
+    <li><a href="#motion">Motion</a></li>
+    <li><a href="#parity">Parity map</a></li>
+    <li><a href="#preflight">Pre-flight</a></li>
+    <li><a href="#decisions">Decisions for you</a></li>
+  </ol>
+
+  <h2 id="refs">1. What the references teach</h2>
+  <p>Sources: the eight shots in <code>docs/ui-inspiration</code>. A web search (Dribbble, Behance, Contra) surfaced the same family: dial-driven dark controllers, bento dashboards, and focus timers that spend colour only on the dial (Pomlo, Moment). Dribbble and Contra refused automated fetches, so only your eight images were studied visually; the rest informed the list below by their written descriptions.</p>
+  <div class="refs">
+    <figure><img src="../../ui-inspiration/ac-automation.jpg" alt="Air conditioner app with a large dial"><figcaption>Dial with − and + around one big value; tiles below</figcaption></figure>
+    <figure><img src="../../ui-inspiration/Homely Smart Home App.jpg" alt="Climate control with tick dial and time picker"><figcaption>Tick dial; giant time wheel with a solid Save pill</figcaption></figure>
+    <figure><img src="../../ui-inspiration/Homely Smart Home App(3).jpg" alt="Homely dashboard with lime tile"><figcaption>Bento of tiles, one lime "active" tile, floating tab bar</figcaption></figure>
+    <figure><img src="../../ui-inspiration/lamp-iot.jpg" alt="Dark smart lamp app"><figcaption>Scenes as circles, sage "on", slider pill, schedule card</figcaption></figure>
+    <figure><img src="../../ui-inspiration/Homely Smart Home App(1).jpg" alt="Lock with swipe to unlock"><figcaption>Swipe-to-act pill for a deliberate action</figcaption></figure>
+    <figure><img src="../../ui-inspiration/SmartLock.jpg" alt="Front door dark app"><figcaption>Huge light title, stat-first hero card, round icon buttons</figcaption></figure>
+    <figure><img src="../../ui-inspiration/leads-automation.jpg" alt="Light dashboard with greeting"><figcaption>Greeting headline in light weight, circular actions</figcaption></figure>
+    <figure><img src="../../ui-inspiration/Homely Smart Home App(2).jpg" alt="Active devices list"><figcaption>Quiet greige, tiles with a toggle and an overflow</figcaption></figure>
+  </div>
+  <h3>Patterns adopted, and what each does for a break timer</h3>
+  <table>
+    <tr><th>Reference pattern</th><th>Blink use</th></tr>
+    <tr><td>Thermostat dial with − and + (AC, climate)</td><td>Home hero: a tick dial that empties towards the next break; − and + change the break interval in 1-minute steps, like a setpoint</td></tr>
+    <tr><td>One "active" tile in the highlight colour (Homely lime, lamp sage)</td><td>The Breaks tile is highlighted when breaks are on; it is the master switch</td></tr>
+    <tr><td>Bento tiles with a toggle (Homely, lamp)</td><td>Working hours, Smart breaks, Sound and Snooze as tiles: tap the toggle to switch, tap the tile to open its page</td></tr>
+    <tr><td>Scenes as a row of circles (lamp)</td><td>Break sounds: None, Gong, Blip, Bloop, Ping, Sci-fi as circles; tap previews</td></tr>
+    <tr><td>Schedule card From / Until (lamp, lock)</td><td>Working-hour ranges</td></tr>
+    <tr><td>Giant time wheel with a solid Save (climate)</td><td>Time and duration picker sheet</td></tr>
+    <tr><td>Swipe-to-act pill (lock)</td><td>"Slide to end break": ending early should take intent. Starting a break stays a single tap</td></tr>
+    <tr><td>Floating pill tab bar (Homely, lead app)</td><td>Four peers: Home, Schedule, Look, Settings</td></tr>
+    <tr><td>Huge light-weight titles and numbers (all)</td><td>Weight 300 for numbers and display titles; 400 and 500 elsewhere</td></tr>
+  </table>
+  <p>Not adopted: product photography (Blink has no hardware; an abstract dial stands in), avatars and greetings by name (Blink has no account), glass blur on every surface (kept to the tab bar only).</p>
+
+  <h2 id="system">2. System: colour, type, shape</h2>
+  <p>Built on <code>docs/design-system</code> (Glaze) where it applies: greys are ink at alphas, weights stay at 300 to 500 (no semibold titles), sentence case everywhere, Geist as the typeface, tabular figures for every number. One deliberate departure: Glaze forbids a brand accent; the references depend on one highlight for "on". v2 keeps exactly one, and uses it only as a state (on, active, progress), never for decoration or headings. Use the Highlight buttons above to compare Lime, Sage, Sand and Teal (Blink's current brand).</p>
+  <table>
+    <tr><th>Token</th><th>Light</th><th>Dark</th><th>Use</th></tr>
+    <tr><td>page</td><td>#E9E7E2 greige</td><td>#0D0D0D</td><td>behind everything</td></tr>
+    <tr><td>tile</td><td>#F6F5F2</td><td>#1A1A1A</td><td>tiles, cards, lists</td></tr>
+    <tr><td>raised</td><td>#FFFFFF</td><td>#242424</td><td>round buttons, fields inside tiles</td></tr>
+    <tr><td>solid</td><td>#111111</td><td>#F4F4F3</td><td>primary pill, selected tab, toggle knob</td></tr>
+    <tr><td>text 1 / 2 / 3</td><td colspan="2">ink at 86 / 60 / 42 percent (text 3 only for icons and placeholders)</td><td>text</td></tr>
+    <tr><td>highlight</td><td colspan="2">one of Lime #D4F06B, Sage #A9C2A0, Sand #D9B98A, Teal #6FDCC2, always with near-black text on it</td><td>on, active, progress</td></tr>
+  </table>
+  <table>
+    <tr><th>Type role</th><th>Spec</th><th>Example</th></tr>
+    <tr><td>Display number</td><td>Geist 300, 60, tracking −0.045em, tabular</td><td>Home dial, break timer</td></tr>
+    <tr><td>Display title</td><td>Geist 300, 32 to 34, −0.035em</td><td>"Next break in 13 min", screen titles</td></tr>
+    <tr><td>Tile value</td><td>Geist 300, 22 to 30, tabular</td><td>28 min, 09:00</td></tr>
+    <tr><td>Label</td><td>Geist 500, 14</td><td>tile names, buttons</td></tr>
+    <tr><td>Body / meta</td><td>Geist 400, 12 to 15</td><td>helpers, summaries</td></tr>
+  </table>
+  <table>
+    <tr><th>Shape rule</th><th>Value</th></tr>
+    <tr><td>Controls: buttons, chips, toggles, tab bar, swipe</td><td>pill; icon buttons are 44 dp circles</td></tr>
+    <tr><td>Tiles and cards, strip, break card</td><td>28 (the strip 30, as a pill-like float)</td></tr>
+    <tr><td>Inner cards, fields, option tiles</td><td>20</td></tr>
+    <tr><td>Sheets</td><td>32, top corners</td></tr>
+    <tr><td>Depth</td><td>no shadows on tiles; tone steps (page → tile → raised) carry depth. Shadows only on things floating over other apps (strip, break card)</td></tr>
+  </table>
+
+  <h2 id="nav">3. Structure and navigation</h2>
+  <p>Four peer tabs in a floating pill bar replace Home plus a four-tab Settings screen. Each tab keeps its own stack; re-tapping the active tab scrolls to top. Pages opened from tiles push inside the tab. Sheets (disable, time wheel, copy days, colour) slide over and dismiss with drag or Back. Onboarding is a one-way door: finishing replaces it, and Back from Home leaves the app.</p>
+  <table>
+    <tr><th>Tab</th><th>Holds</th></tr>
+    <tr><td>Home</td><td>Dial, start, disable, quick tiles (Breaks, Working hours, Smart breaks, Sound)</td></tr>
+    <tr><td>Schedule</td><td>Type, interval, length, working hours per day</td></tr>
+    <tr><td>Look</td><td>Break title and message, colours, backdrop, sound and volume, live preview</td></tr>
+    <tr><td>Settings</td><td>Snooze, skip, immediate start, end early, smart breaks, start at boot, status text, permissions, About (import, export, logs, licences), Quit</td></tr>
+  </table>
+
+  <h2 id="onboarding">4. Onboarding</h2>
+  <div class="gallery" id="g-onboarding"></div>
+
+  <h2 id="home">5. Home dashboard</h2>
+  <div class="gallery" id="g-home"></div>
+
+  <h2 id="schedule">6. Schedule</h2>
+  <div class="gallery" id="g-schedule"></div>
+
+  <h2 id="look">7. Break look and sound</h2>
+  <div class="gallery" id="g-look"></div>
+
+  <h2 id="settings">8. Settings</h2>
+  <div class="gallery" id="g-settings"></div>
+
+  <h2 id="overlay">9. Break overlay</h2>
+  <p>The overlay stays dark in both system themes: it appears over any app and must read the same everywhere. The user's break colours still apply; the dark "Graphite" set shown here would be the new default, with BreakTimer's teal one tap away (decision 3).</p>
+  <div class="gallery" id="g-overlay"></div>
+
+  <h2 id="shade">10. Shade and Quick Settings tile</h2>
+  <div class="gallery" id="g-shade"></div>
+
+  <h2 id="motion">11. Motion</h2>
+  <table>
+    <tr><th>Moment</th><th>Frequency</th><th>Motion</th><th>Purpose</th></tr>
+    <tr><td>Tab switch</td><td>many a day</td><td>none: content swaps, the selected circle moves 200 ms ease-out</td><td>state change</td></tr>
+    <tr><td>Push, pop, Back</td><td>many a day</td><td>platform default, predictive back</td><td>—</td></tr>
+    <tr><td>Tile and button press</td><td>tens a day</td><td>scale 0.97 on press-in, 120 ms; toggles slide 180 ms</td><td>feedback</td></tr>
+    <tr><td>Dial</td><td>always visible</td><td>one tick extinguishes per interval step; − and + move the end marker with a 250 ms ease-out</td><td>state change</td></tr>
+    <tr><td>Sheets and the time wheel</td><td>occasional</td><td>finger-driven, released into a critically damped spring; the wheel snaps per item with a selection tick</td><td>spatial continuity</td></tr>
+    <tr><td>Slide to end break</td><td>rare</td><td>knob follows the finger, rubber-bands at the start, commits past 85 percent or on a fast fling, springs home otherwise</td><td>feedback</td></tr>
+    <tr><td>Strip enter and exit</td><td>a few a day</td><td>fade + scale from 0.95 + 10 dp slide, 300 ms in, 200 ms out</td><td>no jarring cut</td></tr>
+    <tr><td>Breathing ring on the break</td><td>during a break</td><td>scale 0.82 to 1, 4 s each way; still with Remove animations</td><td>explanation</td></tr>
+  </table>
+
+  <h2 id="parity">12. Parity map</h2>
+  <table>
+    <tr><th>Today</th><th>v2</th></tr>
+    <tr><td>Home: status, Start break now, Disable…, Enable, menu (Settings, About, Quit)</td><td>Home tab: dial with status, Start break, Disable sheet, Breaks tile (Enable / Disable indefinitely); About and Quit in Settings</td></tr>
+    <tr><td>General: Breaks, Type, Frequency, Length</td><td>Schedule tab; also the Home dial's − and + for the interval</td></tr>
+    <tr><td>General: Title, Message; Customization: colours, backdrop, opacity, sound, volume, silenced</td><td>Look tab</td></tr>
+    <tr><td>General: Smart Breaks, Snooze, Skip, Advanced</td><td>Settings tab (Smart breaks also a Home tile)</td></tr>
+    <tr><td>Working Hours tab</td><td>Schedule tab: week bars, day picker, From / Until cards, copy</td></tr>
+    <tr><td>System tab, About</td><td>Settings tab</td></tr>
+    <tr><td>Strip, break, fallback, notifications, tile, shortcuts</td><td>Restyled; same behaviour and strings</td></tr>
+  </table>
+
+  <h2 id="preflight">13. Pre-flight</h2>
+  <table>
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td>Highlight hues</td><td>1, and only for on / active / progress</td></tr>
+    <tr><td>Grey families</td><td>1: ink at alphas on a greige or graphite page</td></tr>
+    <tr><td>Radii</td><td>pill / circle, 28, 20, 32 (sheet); strip 30 is the one float exception, stated</td></tr>
+    <tr><td>Weights</td><td>300, 400, 500; no 600 or bold</td></tr>
+    <tr><td>Emoji, decorative gradients</td><td>0; the breathing ring is a flat tint</td></tr>
+    <tr><td>Labels per intent</td><td>"Start break" (Home, notification, shortcut); "Disable…" / "Enable"; strip keeps "Start", "Snooze", "Skip"</td></tr>
+  </table>
+
+  <h2 id="decisions">14. Decisions for you</h2>
+  <ol>
+    <li><b>Direction</b>: approve v2, or point at what to change.</li>
+    <li><b>Highlight</b>: Lime, Sage, Sand or Teal (toggle above). My pick: Sage in dark, which reads calm and fits "rest"; Lime is the most energetic.</li>
+    <li><b>Break default colours</b>: new dark "Graphite" default with the highlight, or keep BreakTimer's teal as the default (parity).</li>
+    <li><b>Instant apply</b> instead of the Save button, as in v1 (recommended).</li>
+    <li><b>Dial − and +</b> change the break interval from Home. Keep, or make the dial display-only.</li>
+    <li><b>Slide to end break</b> instead of a tap. Keep, or tap.</li>
+    <li><b>Typeface</b>: Geist (as your design-system notes, closest to the references) replaces Inter. Both OFL; Geist needs bundling with weight 300.</li>
+    <li><b>docs/design-system</b>: confirm it is meant for Blink; it is untracked and I treated it as your spec.</li>
+  </ol>
+</div>
+
+<script>
+const I = (id) => `<svg class="ic" viewBox="0 0 24 24"><use href="#i-${id}"/></svg>`;
+const status = () => `<div class="status"><span>9:41</span><span>●●● 86%</span></div>`;
+const phone = (inner, theme) => `<div class="phone ${theme}">${status()}${inner}<div class="gesture"></div></div>`;
+const shot = (name, desc, fn) => `<figure class="shot"><div class="pair">${['light','dark'].map(t => phone(fn(t), t)).join('')}</div><figcaption><b>${name}.</b> ${desc}</figcaption></figure>`;
+const tabbar = (on) => `<div class="fadeout"></div><div class="tabbar">${['grid','cal','brush','settings'].map((ic, i) => `<span class="${i === on ? 'on' : ''}">${I(ic)}</span>`).join('')}</div>`;
+const tg = (on) => `<div class="tg ${on ? 'on' : ''}"></div>`;
+
+/* Tick dial: 270 degrees, n ticks; first `lit` ticks in the highlight */
+function dial({ lit, n = 54, num, cap, muted = false, pm = true, scaleL = '', scaleR = '', sm = false }) {
+  const cx = 135, cy = 125, r1 = 112, r2 = 96;
+  let ticks = '';
+  for (let i = 0; i < n; i++) {
+    const a = (135 + (270 * i) / (n - 1)) * Math.PI / 180;
+    const x1 = cx + r1 * Math.cos(a), y1 = cy + r1 * Math.sin(a), x2 = cx + r2 * Math.cos(a), y2 = cy + r2 * Math.sin(a);
+    const on = i < lit;
+    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${on ? (muted ? 'var(--text-3)' : 'var(--hi)') : 'var(--tick)'}" stroke-width="${on ? 3.2 : 2.2}" stroke-linecap="round"/>`;
+  }
+  if (lit > 0 && !muted) {
+    const a = (135 + (270 * (lit - 1)) / (n - 1)) * Math.PI / 180;
+    ticks += `<circle cx="${(cx + 122 * Math.cos(a)).toFixed(1)}" cy="${(cy + 122 * Math.sin(a)).toFixed(1)}" r="5" fill="var(--text-1)"/>`;
+  }
+  return `<div class="dial ${sm ? 'sm' : ''}"><svg class="ticks" viewBox="0 0 270 236">${ticks}</svg><div class="center"><div class="num">${num}</div><div class="cap">${cap}</div></div>${pm ? `<div class="pm"><div class="cbtn">${I('minus')}</div><div class="cbtn">${I('add')}</div></div>` : ''}${scaleL ? `<div class="scale"><span>${scaleL}</span><span>${scaleR}</span></div>` : ''}</div>`;
+}
+
+/* ---------- Onboarding ---------- */
+const ob = (step, hero, title, body, cta, quiet) => () => `<div class="ob"><div class="hero">${hero}</div><div class="copy"><h4>${title}</h4><p>${body}</p></div><div class="steps">${[0,1,2].map(i => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div><div class="cta"><span class="grow">${cta}</span><span class="knob">${I('arrow')}</span></div>${quiet ? `<div style="text-align:center;font-size:13.5px;color:var(--text-2);padding-top:12px">${quiet}</div>` : ''}</div>`;
+document.getElementById('g-onboarding').innerHTML = [
+  shot('Welcome', 'An abstract dial stands in for the product photo the references use. One solid pill with the highlight knob.', ob(0, `<div style="transform:scale(.92)">${dial({ lit: 34, num: '28:00', cap: 'until your next break', pm: false })}</div>`, 'Breaks that fit<br>your day', 'Blink reminds you to rest your eyes and stretch, then gets out of the way.', 'Get started')),
+  shot('Permissions', 'Every permission as a row with its state; one action per row. Notifications, overlay, battery.', ob(1, `<div style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%">${[['bell','Notifications','Allowed','on'],['layers','Appear over other apps','Needed for the break reminder',''],['battery','Unrestricted battery','Lets Blink restart itself','']].map(([ic,t,s,on]) => `<div class="perm"><span class="icon">${I(ic)}</span><span style="flex:1"><b>${t}</b><small>${s}</small></span>${on ? `<span class="cbtn hi" style="width:34px;height:34px">✓</span>` : `<span class="cbtn solid" style="width:34px;height:34px">${I('arrow')}</span>`}</div>`).join('')}</div>`, 'A few permissions', 'Each one keeps breaks on time. You can change them later in Settings.', 'Continue', 'Not now')),
+  shot('Ready', 'Extreme-saver note sits here, by manufacturer. Finishing replaces onboarding with Home.', ob(2, `<div style="width:150px;height:150px;border-radius:50%;background:var(--hi);display:grid;place-items:center;color:var(--on-hi)"><svg style="width:64px;height:64px;fill:currentColor"><use href="#i-eye"/></svg></div>`, 'You are set', 'Extreme Battery Saver pauses Blink unless you add it to Essential apps.', 'Start using Blink')),
+].join('');
+
+/* ---------- Home ---------- */
+const homeTop = `<div class="top"><div class="cbtn ghost">${I('info')}</div><span class="grow"></span><div class="cbtn">${I('bell2')}</div></div>`;
+const homeTiles = (breaksOn = true) => `<div class="bento">
+  <div class="tile ${breaksOn ? 'hi' : ''}"><div class="row"><span class="icon">${I('power')}</span>${tg(breaksOn)}</div><div><div class="lbl">Breaks</div><div class="sub">${breaksOn ? 'On · every 28 min' : 'Off for 39 min'}</div></div></div>
+  <div class="tile"><div class="row"><span class="icon">${I('clock')}</span>${tg(true)}</div><div><div class="lbl">Working hours</div><div class="sub">Today 09:00–18:00</div></div></div>
+  <div class="tile"><div class="row"><span class="icon">${I('moon')}</span>${tg(true)}</div><div><div class="lbl">Smart breaks</div><div class="sub">After 5 min away</div></div></div>
+  <div class="tile"><div class="row"><span class="icon">${I('vol')}</span><span class="big" style="font-size:20px">100%</span></div><div><div class="lbl">Sound</div><div class="sub">Gong</div></div></div>
+</div>`;
+document.getElementById('g-home').innerHTML = [
+  shot('Counting down', 'The tick dial empties towards the break; − and + nudge the interval. Start break is the one solid action; Breaks tile is the highlighted master switch.', () => `${homeTop}<div class="scroll"><div class="eyebrow">Good afternoon</div><div class="h-title" style="font-size:30px">Next break <b>at 14:32</b></div><div class="tile" style="padding:12px 8px 8px">${dial({ lit: 25, num: '13:12', cap: 'until your break · every 28 min', scaleL: '0', scaleR: '28 min', sm: true })}</div><div class="cta"><span class="grow">Start break now</span><span class="knob">${I('play')}</span></div>${homeTiles(true)}</div>${tabbar(0)}`),
+  shot('Disabled for a while', 'Ticks grey and count the disable time; the Breaks tile drops its highlight; the solid action becomes Enable.', () => `${homeTop}<div class="scroll"><div class="eyebrow">Breaks paused</div><div class="h-title" style="font-size:30px">Disabled <b>for 39 min</b></div><div class="tile" style="padding:12px 8px 8px">${dial({ lit: 35, num: '39:04', cap: 'until breaks resume at 15:20', muted: true, pm: false, sm: true })}</div><div class="cta"><span class="grow">Enable</span><span class="knob">${I('power')}</span></div>${homeTiles(false)}</div>${tabbar(0)}`),
+  shot('Outside working hours', 'No countdown: the dial rests, and the title says when breaks come back today or next working day.', () => `${homeTop}<div class="scroll"><div class="eyebrow">Resting</div><div class="h-title" style="font-size:27px">Outside <b>working hours</b></div><div class="tile" style="padding:12px 8px 8px">${dial({ lit: 0, num: '09:00', cap: 'breaks resume tomorrow', pm: false, sm: true })}</div><div class="cta quiet"><span class="grow">Start break now</span><span class="knob">${I('play')}</span></div>${homeTiles(true)}</div>${tabbar(0)}`),
+  shot('Disable sheet', 'Durations as value tiles in the reference type: light numbers, small units. Tapping applies and closes.', () => `${homeTop}<div class="scroll"><div class="h-title">Next break<br><b>at 14:32</b></div></div><div class="scrim"></div><div class="sheet"><div class="handle"></div><div class="h">Disable breaks</div><div class="p">Blink keeps running and turns breaks back on when the time is up.</div><div class="opts"><div class="opt"><b>30</b><small>minutes</small></div><div class="opt"><b>1</b><small>hour</small></div><div class="opt"><b>2</b><small>hours</small></div><div class="opt"><b>4</b><small>hours</small></div><div class="opt"><b style="font-size:18px">Rest of day</b><small>until midnight</small></div><div class="opt"><b style="font-size:18px">Indefinitely</b><small>until you enable</small></div></div></div>`),
+].join('');
+
+/* ---------- Schedule ---------- */
+const valueCard = (label, v, unit) => `<div class="tile value-card"><div class="txt"><div class="sub" style="font-size:12.5px">${label}</div><div class="v">${v}<small>${unit}</small></div></div><div class="cbtn">${I('minus')}</div><div class="cbtn">${I('add')}</div></div>`;
+const backTop = (title) => `<div class="top"><div class="cbtn">${I('back')}</div><span class="grow"></span><div class="cbtn ghost">${I('more')}</div></div><div style="padding:8px 22px 0" class="h-title">${title}</div>`;
+document.getElementById('g-schedule').innerHTML = [
+  shot('Schedule', 'Type as a segmented pill; interval and length as setpoint cards with − and +; tap a value for the wheel. Length dims for notifications.', () => `<div class="top"><span class="grow"></span><div class="cbtn">${tg(true).replace('class="tg on"','class="tg on" style="transform:scale(.8)"')}</div></div><div class="scroll"><div class="h-title">Schedule</div><div class="seg"><span class="on">Popup break</span><span>Notification</span></div>${valueCard('Break every', '28', 'min')}${valueCard('Break lasts', '2', 'min')}<div class="tile"><div class="row" style="align-items:center"><div><div class="lbl">Working hours</div><div class="sub">Only show breaks during your work schedule</div></div>${tg(true)}</div><div class="bars" style="margin-top:14px">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>`<div class="bar ${i===2?'sel':''}"><span>${d}</span><div class="tr">${i<5?'<i style="left:37.5%;width:37.5%"></i>':''}${i===2?'<i style="left:79%;width:8.5%"></i>':''}</div></div>`).join('')}</div></div></div>${tabbar(1)}`),
+  shot('A working day', 'Pushed from the week bars. Day picker, From / Until cards (lock and lamp schedule cards), add a range, copy to other days.', () => `${backTop('Wednesday')}<div class="scroll"><div class="week">${['M','T','W','T','F','S','S'].map((d,i)=>`<span class="${i===2?'sel':i<5?'on':''}">${d}</span>`).join('')}</div><div class="tile"><div class="row" style="align-items:center"><div class="lbl">Breaks on Wednesday</div>${tg(true)}</div><div class="fromto" style="margin-top:12px"><div><small>From</small><b>09:00</b></div><div><small>Until</small><b>18:00</b></div></div><div class="fromto" style="margin-top:8px"><div><small>From</small><b>19:00</b></div><div style="display:flex;justify-content:space-between;align-items:center"><span><small>Until</small><b>21:00</b></span><span class="cbtn" style="width:32px;height:32px;background:var(--sunk)">✕</span></div></div></div><div class="chips"><span class="chip on">${'+'}&nbsp; Add range</span><span class="chip">Copy to other days</span></div></div>${tabbar(1)}`),
+  shot('Time wheel', 'From the climate reference: one giant value, neighbours ghosted, a solid Save. Same sheet for durations (h m s).', () => `${backTop('Wednesday')}<div class="scrim"></div><div class="sheet"><div class="handle"></div><div class="h" style="text-align:center">From</div><div class="wheel"><div class="ghost">08:55</div><div class="cur">09:00</div><div class="ghost">09:05</div></div><div class="cta" style="justify-content:center;padding:0"><span>Save</span></div></div>`),
+].join('');
+
+/* ---------- Look ---------- */
+document.getElementById('g-look').innerHTML = [
+  shot('Look', 'Live preview of the break as the hero; colour sets as circles; backdrop as the lamp-style slider pill.', () => `<div class="scroll" style="padding-top:12px"><div class="h-title">Look</div><div class="preview"><div class="t">Time for a break.</div><div class="m">Rest your eyes. Stretch your legs.</div><div class="pb"><i></i></div><div class="n">01:14</div></div><div class="tile"><div class="lbl" style="margin-bottom:10px">Colours</div><div class="swatches"><i class="sel" style="background:#141414"></i><i style="background:#16A085"></i><i style="background:#2B3A55"></i><i style="background:#5B4636"></i><i style="background:#E9E7E2"></i><i style="display:grid;place-items:center;background:var(--raised)">${I('add')}</i></div></div><div class="tile"><div class="row" style="align-items:center"><div><div class="lbl">Backdrop</div><div class="sub">Dim the screen behind the break</div></div>${tg(true)}</div></div><div class="slider">${I('circle')}<div class="tr"><i style="width:62%"></i><b style="left:calc(62% - 11px)"></b></div><span style="font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums">70%</span></div></div>${tabbar(2)}`),
+  shot('Words and sound', 'Same tab, scrolled: title and message fields; sounds as scene circles (tap previews); volume slider; silenced switch.', () => `<div class="scroll" style="padding-top:12px"><div class="tile"><div class="sub">Title</div><div style="font-size:18px;font-weight:300;letter-spacing:-.02em;margin-top:4px">Time for a break.</div></div><div class="tile"><div class="sub">Message</div><div style="font-size:14px;line-height:1.5;margin-top:4px">Rest your eyes.<br>Stretch your legs.<br>Breathe. Relax.</div></div><div class="tile"><div class="lbl" style="margin-bottom:12px">Sound</div><div class="scenes">${[['mute','None'],['bell2','Gong'],['circle','Blip'],['drop','Bloop'],['spark','Ping'],['wave','Sci-fi']].map(([ic,n],i)=>`<div class="scene ${i===1?'on':''}"><span class="c" style="width:42px;height:42px">${I(ic)}</span>${n}</div>`).join('')}</div></div><div class="slider">${I('mute')}<div class="tr"><i style="width:100%"></i><b style="left:calc(100% - 11px)"></b></div>${I('vol')}</div><div class="tile"><div class="row" style="align-items:center"><div><div class="lbl">In silent and Do Not Disturb</div><div class="sub">Off · sounds follow your ringer</div></div>${tg(false)}</div></div></div>${tabbar(2)}`),
+].join('');
+
+/* ---------- Settings ---------- */
+const li = (ic, t, s, trail) => `<div class="li">${ic ? `<span class="icon">${I(ic)}</span>` : ''}<div class="txt"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>${trail ?? `<svg class="chev"><use href="#i-chev"/></svg>`}</div>`;
+document.getElementById('g-settings').innerHTML = [
+  shot('Settings', 'Behaviour first, then the phone. Rows keep the device language: round icon wells, pill toggles, state tags.', () => `<div class="scroll" style="padding-top:12px"><div class="h-title">Settings</div><div class="list">${li('snooze','Snooze','3 min · no limit',tg(true))}${li('skip','Skip','Without rescheduling',tg(false))}${li('bolt','Immediately start breaks','No reminder first',tg(false))}${li('eye','Allow ending break early','Slide to end',tg(true))}${li('moon','Smart breaks','After 5 min away')}</div><div class="section">Phone</div><div class="list">${li('power','Start at boot','',tg(true))}${li('phone','Status text','Time to next break')}${li('layers','Permissions','',`<span class="tag off">1 needed</span>`)}</div><div class="list">${li('info','About Blink','Import, export, logs, licences')}</div></div>${tabbar(3)}`),
+  shot('Permissions', 'Pushed page: each permission with its state tag and one action; battery and extreme-saver guidance below.', () => `${backTop('Permissions')}<div class="scroll"><div class="list">${li('bell','Notifications','Status and break reminders',`<span class="tag">Allowed</span>`)}${li('layers','Appear over other apps','Without it, breaks come as notifications',`<span class="cbtn solid" style="width:36px;height:36px">${I('arrow')}</span>`)}${li('battery','Unrestricted battery','Lets Blink restart itself',`<span class="tag">Allowed</span>`)}</div><div class="tile"><div class="lbl">Extreme battery savers</div><div class="sub" style="margin-top:6px;line-height:1.5">Extreme Battery Saver pauses Blink unless you add it to Essential apps.</div></div></div>`),
+].join('');
+
+/* ---------- Overlay ---------- */
+const fake = `<div class="wall"></div><div class="fake"><div></div><div></div><div></div><div></div><div></div><div></div></div>`;
+const strip = (t, s, p) => `<div class="strip"><div class="r1"><span class="eye">${I('eye')}</span><span><div class="t">${t}</div><div class="s">${s}</div></span></div><div class="r2"><span class="go">Start</span><span>Snooze</span><span>Skip</span></div>${p != null ? `<div class="prog"><i style="width:${p*100}%"></i></div>` : ''}</div>`;
+const breakDial = () => {
+  const n = 60, cx = 140, cy = 140; let s = '';
+  for (let i = 0; i < n; i++) { const a = (-90 + 360 * i / n) * Math.PI / 180; const on = i < 37; s += `<line x1="${(cx + 128 * Math.cos(a)).toFixed(1)}" y1="${(cy + 128 * Math.sin(a)).toFixed(1)}" x2="${(cx + 112 * Math.cos(a)).toFixed(1)}" y2="${(cy + 112 * Math.sin(a)).toFixed(1)}" stroke="${on ? 'var(--hi)' : 'rgb(244 244 243 / .16)'}" stroke-width="${on ? 3 : 2}" stroke-linecap="round"/>`; }
+  return `<svg viewBox="0 0 280 280" style="width:250px;height:250px;margin:18px auto 0;display:block">${s}<circle class="breathe" cx="140" cy="140" r="86" fill="var(--hi)"/><text x="140" y="152" text-anchor="middle" fill="#0E0E0E" style="font:300 46px var(--font);letter-spacing:-2px">01:14</text></svg>`;
+};
+document.getElementById('g-overlay').innerHTML = [
+  shot('Strip, grace', 'A dark floating pill over any app: highlight eye, three equal pill actions, Start solid.', () => `${fake}${strip('Start your break when ready...', '28m since last break', null)}`),
+  shot('Strip, countdown', 'A 3 dp highlight line fills along the bottom edge to the automatic start.', () => `${fake}${strip('Break starting in 45s...', '29m since last break', .25)}`),
+  shot('Break, full screen', 'Ticks drain clockwise; the highlight disc breathes 4 s in, 4 s out behind the time. Slide to end, so ending early is deliberate.', () => `<div class="brk"><div class="k">Breathe in</div><div class="title">Time for a break.</div>${breakDial()}<div class="msg">Rest your eyes. Stretch your legs.<br>Breathe. Relax.</div><div class="grow"></div><div class="swipe"><span class="knob">${I('arrow')}</span><span class="t">Slide to end break</span><span class="arrows">›››</span></div></div>`),
+  shot('Break, without backdrop', 'Card mode keeps the rest of the screen usable (FR-OVL-5). Before half time the action reads Cancel break.', () => `${fake}<div class="cardmode"><div class="row"><div class="t">Time for a break.</div><div class="num">01:14</div></div><div class="m">Rest your eyes. Stretch your legs. Breathe. Relax.</div><div class="pb"><i></i></div><div class="end">Cancel break</div></div>`),
+].join('');
+
+/* ---------- Shade ---------- */
+document.getElementById('g-shade').innerHTML = [
+  shot('Shade and tile', 'System-drawn surfaces: our content only. The tile uses the highlight when breaks are on.', () => `<div class="shade"><div class="qs"><div class="on">${I('eye')}<span><b style="font-weight:500">Breaks</b><small>13m</small></span></div><div>${I('moon')}<span><b style="font-weight:500">Do Not Disturb</b><small>Off</small></span></div></div><div class="ntf"><div class="a">${I('eye')}Blink · now</div><div class="t">Next break in 13 minutes</div><div class="acts"><span>Start break now</span><span>Disable 1 hour</span><span>Settings</span></div></div></div>`),
+  shot('Fallback and detected break', 'Without the overlay permission the break arrives here; Start opens the full-screen break.', () => `<div class="shade"><div class="ntf"><div class="a">${I('eye')}Blink · now</div><div class="t">Time for a break!</div><div class="b">Rest your eyes. Stretch your legs. Breathe. Relax.</div><div class="acts"><span>Start</span><span>Snooze</span><span>Skip</span></div></div><div class="ntf"><div class="a">${I('eye')}Blink · 2 min ago</div><div class="t">Break automatically detected</div><div class="b">Away for 00:06:12</div></div></div>`),
+].join('');
+
+/* ---------- Controls ---------- */
+document.querySelectorAll('.controls button[data-mode]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.controls button[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.body.classList.remove('only-light', 'only-dark');
+  if (b.dataset.mode !== 'both') document.body.classList.add('only-' + b.dataset.mode);
+}));
+document.querySelectorAll('.controls button[data-accent]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.controls button[data-accent]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.body.dataset.accent = b.dataset.accent;
+}));
+</script>
+</body>
+</html>
