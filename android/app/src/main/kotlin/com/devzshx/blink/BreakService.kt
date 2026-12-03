@@ -18,6 +18,7 @@ import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.dart.DartExecutor
+import org.json.JSONObject
 
 /**
  * The foreground service that keeps the engine isolate alive, as
@@ -125,22 +126,41 @@ class BreakService : Service() {
     }
 
     override fun showOverlay(command: OverlayCommand) {
-      if (!overlay.show(command)) {
-        // FR-ENG-17: no permission; the break ends as if closed externally.
-        notifier.breakNotice("Time for a break!", "Allow Blink to appear over other apps to see popup breaks.")
-        app.hub.signal("onOverlayClosedExternally") { onOverlayClosedExternally() }
+      if (overlay.show(command)) {
+        app.fallbackCommand = null
+        notifier.cancelFallbackNotice()
+      } else {
+        // FR-ENG-17: no permission; offer the break by notification.
+        app.fallbackCommand = command
+        Log.w(TAG, "Overlay unavailable, break offered by notification [${command.kind}]")
+        if (!app.breakActivityOpen) {
+          val session = JSONObject(command.sessionJson)
+          notifier.fallbackNotice(
+            JSONObject(command.settingsJson).getString("breakTitle"),
+            showSnooze = session.getBoolean("showSnooze"),
+            showSkip = session.getBoolean("showSkip"),
+          )
+        }
       }
       app.hub.broadcastOverlay(command)
     }
 
     override fun hideOverlay() {
       overlay.hide()
+      endFallback()
       app.hub.broadcastOverlayHidden()
     }
 
     override fun closeOverlay() {
       overlay.close()
+      endFallback()
       app.hub.broadcastOverlayClosing()
+    }
+
+    /** BreakActivity, if open, finishes after its exit animation. */
+    private fun endFallback() {
+      app.fallbackCommand = null
+      notifier.cancelFallbackNotice()
     }
 
     override fun playSound(soundType: String, isStart: Boolean, volume: Double, silencedAllowed: Boolean) =

@@ -108,6 +108,17 @@ void main() {
     await commands.overlayButton(OverlayButton.skip);
   });
 
+  test('fallback notification actions reach their engine inputs', () async {
+    // No strip is up, so each input reports itself as ignored.
+    await commands.control(ControlAction.start);
+    await commands.control(ControlAction.snooze);
+    await commands.control(ControlAction.skip);
+    final log = driver.log.current.readAsStringSync();
+    expect(log, contains('Start ignored [no strip]'));
+    expect(log, contains('Snooze ignored [not available]'));
+    expect(log, contains('Skip ignored [not available]'));
+  });
+
   test('ControlAction wire values', () {
     expect(ControlAction.fromWire('REST_OF_DAY'), ControlAction.restOfDay);
     expect(ControlAction.fromWire('NOPE'), isNull);

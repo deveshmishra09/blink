@@ -113,6 +113,37 @@ class Notifier(private val context: Context) {
 
   fun cancelStoppedNotice() = manager.cancel(STOPPED_ID)
 
+  /**
+   * FR-ENG-17: heads-up notice when the overlay cannot be shown. Start
+   * opens BreakActivity; Snooze and Skip act like the strip buttons.
+   */
+  fun fallbackNotice(title: String, showSnooze: Boolean, showSkip: Boolean) {
+    val start =
+      PendingIntent.getActivity(
+        context,
+        REQUEST_BREAK,
+        Intent(context, BreakActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          .putExtra(BreakActivity.EXTRA_START, true),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+      )
+    val builder =
+      NotificationCompat.Builder(context, BREAKS)
+        .setSmallIcon(R.drawable.ic_stat_blink)
+        .setContentTitle(title)
+        .setContentText("Allow Blink to appear over other apps to see breaks over your apps.")
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setOngoing(true)
+        .setContentIntent(start)
+        .addAction(0, "Start", start)
+    if (showSnooze) builder.addAction(0, "Snooze", control(CONTROL_SNOOZE, null))
+    if (showSkip) builder.addAction(0, "Skip", control(CONTROL_SKIP, null))
+    post(FALLBACK_ID, builder.build())
+  }
+
+  fun cancelFallbackNotice() = manager.cancel(FALLBACK_ID)
+
   private fun post(id: Int, notification: Notification) {
     if (
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -152,14 +183,19 @@ class Notifier(private val context: Context) {
     const val BREAK_ID = 2
     const val IDLE_ID = 3
     const val STOPPED_ID = 4
+    const val FALLBACK_ID = 5
 
     const val CONTROL_START_BREAK_NOW = "START_BREAK_NOW"
+    const val CONTROL_START = "START"
     const val CONTROL_ENABLE = "ENABLE"
     const val CONTROL_DISABLE = "DISABLE"
+    const val CONTROL_SNOOZE = "SNOOZE"
+    const val CONTROL_SKIP = "SKIP"
 
     private const val NOTICE_TIMEOUT_MS = 5_000L
     private const val REQUEST_OPEN = 0
     private const val REQUEST_SETTINGS = 1
     private const val REQUEST_RESUME = 2
+    private const val REQUEST_BREAK = 3
   }
 }

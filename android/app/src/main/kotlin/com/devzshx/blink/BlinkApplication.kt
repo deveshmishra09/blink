@@ -1,6 +1,7 @@
 package com.devzshx.blink
 
 import android.app.Application
+import com.devzshx.blink.pigeon.OverlayCommand
 import io.flutter.embedding.engine.FlutterEngineGroup
 import kotlinx.coroutines.MainScope
 
@@ -11,6 +12,15 @@ class BlinkApplication : Application() {
 
   lateinit var hub: EngineHub
     private set
+
+  /**
+   * The break the overlay could not show (no permission), rendered by
+   * BreakActivity instead (PRD FR-ENG-17); null when none.
+   */
+  var fallbackCommand: OverlayCommand? = null
+
+  /** Whether BreakActivity is open. */
+  var breakActivityOpen = false
 
   override fun onCreate() {
     super.onCreate()

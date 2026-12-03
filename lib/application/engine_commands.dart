@@ -14,7 +14,13 @@ enum ControlAction {
   enable('ENABLE'),
   disable('DISABLE'),
   restOfDay('REST_OF_DAY'),
-  quit('QUIT');
+  quit('QUIT'),
+
+  /// Fallback notification buttons when the overlay cannot be shown
+  /// (FR-ENG-17).
+  start('START'),
+  snooze('SNOOZE'),
+  skip('SKIP');
 
   const ControlAction(this.wire);
 
@@ -89,6 +95,9 @@ final class EngineCommands {
         ControlAction.disable => disableBreaks(minutes),
         ControlAction.restOfDay => disableRestOfDay(),
         ControlAction.quit => quit(),
+        ControlAction.start => overlayButton(OverlayButton.start),
+        ControlAction.snooze => overlayButton(OverlayButton.snooze),
+        ControlAction.skip => overlayButton(OverlayButton.skip),
       };
 
   /// Imports this app's export or a desktop BreakTimer `config.json`
