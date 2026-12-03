@@ -248,17 +248,22 @@ body.only-light .pair > .dark, body.only-dark .pair > .light { display: none; }
 
 .shade { position: absolute; inset: 0; padding: 42px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--page); }
 .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
-.qs div { height: 66px; border-radius: 22px; background: var(--tile); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 13px; }
-.qs div.on { background: var(--hi); color: var(--on-hi); }
-.qs svg { width: 22px; height: 22px; fill: currentColor; }
-.qs small { display: block; font-size: 11.5px; opacity: .7; }
-.ntf { background: var(--tile); border-radius: 24px; padding: 14px 16px; }
-.ntf .a { font-size: 11.5px; color: var(--text-2); display: flex; gap: 6px; align-items: center; }
-.ntf .a svg { width: 14px; height: 14px; fill: currentColor; }
-.ntf .t { font-weight: 500; margin-top: 6px; }
-.ntf .b { font-size: 13px; color: var(--text-2); margin-top: 2px; }
-.ntf .acts { display: flex; gap: 6px; margin-top: 10px; }
-.ntf .acts span { height: 32px; padding: 0 12px; border-radius: 999px; background: var(--raised); display: grid; place-items: center; font-size: 12.5px; white-space: nowrap; }
+.qs > div { height: 68px; border-radius: 999px; background: var(--tile); display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+.qs > div.on { background: var(--hi); color: var(--on-hi); }
+.qs svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+.qs .qt { font-size: 14px; font-weight: 500; line-height: 1.3; }
+.qs .qs2 { font-size: 12px; line-height: 1.35; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qs > div.on .qs2 { color: var(--on-hi); }
+.ntf { background: var(--tile); border-radius: 24px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.ntf .a { font-size: 12px; color: var(--text-2); }
+.ntf .t { font-size: 14px; font-weight: 500; }
+.ntf .b { font-size: 13px; color: var(--text-2); }
+.ntf .acts { display: flex; gap: 4px; margin-top: 8px; flex-wrap: nowrap; }
+.ntf .acts span { white-space: nowrap; font-size: 12px; font-weight: 500; height: 36px; padding: 0 9px; border-radius: 999px; background: var(--raised); display: grid; place-items: center; }
+/* Highlight picker in Settings: the ring follows the chosen highlight */
+.hlrow { display: flex; justify-content: space-between; margin-top: 12px; }
+.hlrow i { width: 56px; height: 56px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; font: 500 11px/1 var(--font); font-style: normal; }
+body[data-accent="lime"] .hlrow i[data-a="lime"], body[data-accent="sage"] .hlrow i[data-a="sage"], body[data-accent="sand"] .hlrow i[data-a="sand"], body[data-accent="teal"] .hlrow i[data-a="teal"] { outline: 2px solid var(--text-1); outline-offset: 3px; }
 
 .ob { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 46px 16px 30px; }
 .ob .hero { flex: 1; border-radius: 34px; background: var(--tile); position: relative; overflow: hidden; display: grid; place-items: center; }
@@ -562,7 +567,7 @@ document.getElementById('g-look').innerHTML = [
 /* ---------- Settings ---------- */
 const li = (ic, t, s, trail) => `<div class="li">${ic ? `<span class="icon">${I(ic)}</span>` : ''}<div class="txt"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>${trail ?? `<svg class="chev"><use href="#i-chev"/></svg>`}</div>`;
 document.getElementById('g-settings').innerHTML = [
-  shot('Settings', 'Behaviour first, then the phone. Rows keep the device language: round icon wells, pill toggles, state tags.', () => `<div class="scroll" style="padding-top:12px"><div class="h-title">Settings</div><div class="list">${li('snooze','Snooze','3 min · no limit',tg(true))}${li('skip','Skip','Without rescheduling',tg(false))}${li('bolt','Immediately start breaks','No reminder first',tg(false))}${li('eye','Allow ending break early','Slide to end',tg(true))}${li('moon','Smart breaks','After 5 min away')}</div><div class="section">Phone</div><div class="list">${li('power','Start at boot','',tg(true))}${li('phone','Status text','Time to next break')}${li('layers','Permissions','',`<span class="tag off">1 needed</span>`)}</div><div class="list">${li('info','About Blink','Import, export, logs, licences')}</div></div>${tabbar(3)}`),
+  shot('Settings', 'Behaviour first, then the highlight colour (Lime, Sage, Sand or Teal: tap one here and the whole page follows), then the phone.', () => `<div class="scroll" style="padding-top:12px"><div class="h-title">Settings</div><div class="list">${li('snooze','Snooze','3 min · no limit',tg(true))}${li('skip','Skip','Without rescheduling',tg(false))}${li('bolt','Immediately start breaks','No reminder first',tg(false))}${li('eye','Allow ending break early','Slide to end',tg(true))}${li('moon','Smart breaks','After 5 min away')}</div><div class="tile"><div class="lbl">Highlight</div><div class="sub">Colours the dial, progress and anything that is on</div><div class="hlrow">${[['lime','#D4F06B','#151A05'],['sage','#A9C2A0','#11200F'],['sand','#D9B98A','#2A1C08'],['teal','#6FDCC2','#05302A']].map(([n,c,t]) => `<i data-a="${n}" role="radio" aria-label="${n}" style="background:${c};color:${t}">${n[0].toUpperCase()+n.slice(1)}</i>`).join('')}</div></div><div class="section">Phone</div><div class="list">${li('power','Start at boot','',tg(true))}${li('phone','Status text','Time to next break')}${li('layers','Permissions','',`<span class="tag off">1 needed</span>`)}</div><div class="list">${li('info','About Blink','Import, export, logs, licences')}</div></div>${tabbar(3)}`),
   shot('Permissions', 'Pushed page: each permission with its state tag and one action; battery and extreme-saver guidance below.', () => `${backTop('Permissions')}<div class="scroll"><div class="list">${li('bell','Notifications','Status and break reminders',`<span class="tag">Allowed</span>`)}${li('layers','Appear over other apps','Without it, breaks come as notifications',`<span class="cbtn solid" style="width:36px;height:36px">${I('arrow')}</span>`)}${li('battery','Unrestricted battery','Lets Blink restart itself',`<span class="tag">Allowed</span>`)}</div><div class="tile"><div class="lbl">Extreme battery savers</div><div class="sub" style="margin-top:6px;line-height:1.5">Extreme Battery Saver pauses Blink unless you add it to Essential apps.</div></div></div>`),
 ].join('');
 
@@ -583,8 +588,8 @@ document.getElementById('g-overlay').innerHTML = [
 
 /* ---------- Shade ---------- */
 document.getElementById('g-shade').innerHTML = [
-  shot('Shade and tile', 'System-drawn surfaces: our content only. The tile uses the highlight when breaks are on.', () => `<div class="shade"><div class="qs"><div class="on">${I('eye')}<span><b style="font-weight:500">Breaks</b><small>13m</small></span></div><div>${I('moon')}<span><b style="font-weight:500">Do Not Disturb</b><small>Off</small></span></div></div><div class="ntf"><div class="a">${I('eye')}Blink · now</div><div class="t">Next break in 13 minutes</div><div class="acts"><span>Start break now</span><span>Disable 1 hour</span><span>Settings</span></div></div></div>`),
-  shot('Fallback and detected break', 'Without the overlay permission the break arrives here; Start opens the full-screen break.', () => `<div class="shade"><div class="ntf"><div class="a">${I('eye')}Blink · now</div><div class="t">Time for a break!</div><div class="b">Rest your eyes. Stretch your legs. Breathe. Relax.</div><div class="acts"><span>Start</span><span>Snooze</span><span>Skip</span></div></div><div class="ntf"><div class="a">${I('eye')}Blink · 2 min ago</div><div class="t">Break automatically detected</div><div class="b">Away for 00:06:12</div></div></div>`),
+  shot('Shade and tile', 'System-drawn; our words only. The tile turns to the highlight while Blink counts (Android tints it with the app accent).', () => `<div class="shade"><div class="qs"><div class="on">${I('eye')}<span><div class="qt">Breaks</div><div class="qs2">13m</div></span></div><div>${I('moon')}<span><div class="qt">Do Not Disturb</div><div class="qs2">Off</div></span></div></div><div class="ntf"><div class="a">Blink · now</div><div class="t">Next break in 13 minutes</div><div class="acts"><span>Start break now</span><span>Disable 1 hour</span><span>Settings</span></div></div></div>`),
+  shot('Fallback and detected break', 'Without the overlay permission the break arrives as a notification; Start opens the full-screen break.', () => `<div class="shade"><div class="ntf"><div class="a">Blink · now</div><div class="t">Time for a break!</div><div class="b">Rest your eyes. Stretch your legs. Breathe. Relax.</div><div class="acts"><span>Start</span><span>Snooze</span><span>Skip</span></div></div><div class="ntf"><div class="a">Blink · 2 min ago</div><div class="t">Break automatically detected</div><div class="b" style="font-variant-numeric:tabular-nums">Away for 00:06:12</div></div></div>`),
 ].join('');
 
 /* ---------- Controls ---------- */
@@ -597,6 +602,11 @@ document.querySelectorAll('.controls button[data-accent]').forEach(b => b.addEve
   document.querySelectorAll('.controls button[data-accent]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   document.body.dataset.accent = b.dataset.accent;
 }));
+document.addEventListener('click', e => {
+  const i = e.target.closest('.hlrow i'); if (!i) return;
+  document.body.dataset.accent = i.dataset.a;
+  document.querySelectorAll('.controls button[data-accent]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.accent === i.dataset.a)));
+});
 </script>
 </body>
 </html>
