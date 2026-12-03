@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blink UI overhaul — concept v3 (Glaze)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* =======================================================================
+   Glaze roles (docs/design-system). Mockups read roles only; the hex
+   values live here once, light and dark, exactly as the token tables.
+   ======================================================================= */
+.light {
+  --page: #fbfbfa; --paper: #ffffff; --shell: #f1f1f0; --field: #efefef;
+  --hover: rgb(5 5 5 / 0.06); --pressed: rgb(5 5 5 / 0.10); --scrim: rgb(5 5 5 / 0.24);
+  --ink: #050505;
+  --text-1: rgb(5 5 5 / 0.80); --text-2: rgb(5 5 5 / 0.60); --text-3: rgb(5 5 5 / 0.45);
+  --text-disabled: rgb(5 5 5 / 0.32); --text-inverse: #ffffff;
+  --line-faint: rgb(5 5 5 / 0.06); --line: rgb(5 5 5 / 0.10); --line-control: rgb(5 5 5 / 0.15);
+  --line-focus: rgb(5 5 5 / 0.32); --line-strong: rgb(5 5 5 / 0.45); --focus: rgb(5 5 5 / 0.80);
+  --ok: #2c9a59; --ok-text: #1a7640; --ok-tint: #e6f4ea;
+  --warn: #d98a0b; --warn-text: #8a5a00; --warn-tint: #fbf0d9;
+  --fail: #e35e49; --fail-text: #b23c29; --fail-tint: #fbe9e5;
+  /* glass, drawn inside the shape (elevation-inside-the-shape) */
+  --glass-ink-base: #151515; --glass-ink-text: #ffffff; --glass-ink-ring: rgb(255 255 255 / 0.10);
+  --glass-sheen: rgb(255 255 255 / 0.20); --glass-core: rgb(0 0 0 / 0.35);
+  --glass-coral-base: #e35e49; --glass-coral-text: #ffffff; --glass-coral-ring: rgb(255 255 255 / 0.18);
+}
+.dark {
+  --page: #0c0c0c; --paper: #1f1f1f; --shell: #161616; --field: #2a2a2a;
+  --hover: rgb(244 244 243 / 0.06); --pressed: rgb(244 244 243 / 0.10); --scrim: rgb(0 0 0 / 0.64);
+  --ink: #f4f4f3;
+  --text-1: #f4f4f3; --text-2: rgb(244 244 243 / 0.60); --text-3: rgb(244 244 243 / 0.45);
+  --text-disabled: rgb(244 244 243 / 0.34); --text-inverse: #050505;
+  --line-faint: rgb(244 244 243 / 0.06); --line: rgb(244 244 243 / 0.10); --line-control: rgb(244 244 243 / 0.15);
+  --line-focus: rgb(244 244 243 / 0.34); --line-strong: rgb(244 244 243 / 0.45); --focus: #f4f4f3;
+  --ok: #3fbf75; --ok-text: #6fd69a; --ok-tint: #13261a;
+  --warn: #f0a531; --warn-text: #f5c065; --warn-tint: #2a2010;
+  --fail: #ec6f5a; --fail-text: #f2917f; --fail-tint: #2c1714;
+  --glass-ink-base: #ecebea; --glass-ink-text: #050505; --glass-ink-ring: rgb(0 0 0 / 0.10);
+  --glass-sheen: rgb(255 255 255 / 0.55); --glass-core: rgb(0 0 0 / 0.10);
+  --glass-coral-base: #ec6f5a; --glass-coral-text: #ffffff; --glass-coral-ring: rgb(255 255 255 / 0.18);
+}
+:root {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-pill: 999px; --radius-shell: 14px; --radius-panel: 11px; --radius-overlay: 10px; --radius-tag: 6px;
+  --shell-inset: 3px; --shell-foot-inset: 6px;
+  --control-sm: 26px; --control: 32px; --control-lg: 36px; --row: 36px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Type roles */
+.type-title { font: 500 28px/1.2 var(--font-sans); letter-spacing: -0.025em; }
+.type-heading { font: 500 20px/1.3 var(--font-sans); letter-spacing: -0.025em; }
+.type-heading-sm { font: 500 16px/1.35 var(--font-sans); letter-spacing: -0.025em; }
+.type-body { font: 400 14px/1.5 var(--font-sans); }
+.type-body-sm { font: 400 13px/1.5 var(--font-sans); }
+.type-label { font: 500 13px/1.35 var(--font-sans); letter-spacing: 0.02em; }
+.type-label-sm { font: 500 12px/1.35 var(--font-sans); letter-spacing: 0.02em; }
+.type-label-lg { font: 500 14px/1.35 var(--font-sans); letter-spacing: 0.02em; }
+.type-caption { font: 400 12px/1.35 var(--font-sans); }
+.mono { font-family: var(--font-mono); font-size: 0.8em; }
+.data { font-variant-numeric: tabular-nums; }
+.t1 { color: var(--text-1); } .t2 { color: var(--text-2); } .t3 { color: var(--text-3); }
+
+/* ---------- Document chrome (outside the phones) ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; background: #f1f1f0; color: rgb(5 5 5 / .8); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.doc { max-width: 1240px; margin: 0 auto; padding: 40px 32px 96px; }
+.doc > h1 { font: 500 28px/1.2 var(--font-sans); letter-spacing: -0.025em; margin: 0 0 8px; }
+.doc > h2 { font: 500 20px/1.3 var(--font-sans); letter-spacing: -0.025em; margin: 64px 0 8px; padding-top: 24px; border-top: 1px solid rgb(5 5 5 / .10); }
+.doc > h3 { font: 500 16px/1.35 var(--font-sans); letter-spacing: -0.025em; margin: 24px 0 8px; }
+.doc > p, .doc > ul > li, .doc > ol > li { font: 400 14px/1.5 var(--font-sans); max-width: 68ch; }
+.doc > ul, .doc > ol { padding-left: 20px; }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font: 500 12px/1 var(--font-sans); letter-spacing: .02em; background: #fff; outline: 1px solid rgb(5 5 5 / .10); outline-offset: -1px; margin-right: 6px; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font: 400 13px/1.5 var(--font-sans); margin: 8px 0; background: #fff; border-radius: 11px; border: 1px solid rgb(5 5 5 / .06); }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid rgb(5 5 5 / .06); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 12px/1.35 var(--font-sans); letter-spacing: .02em; color: rgb(5 5 5 / .6); }
+code { font-family: var(--font-mono); font-size: 0.8em; }
+.toc { columns: 2; font: 400 14px/1.7 var(--font-sans); }
+.toc a { color: rgb(5 5 5 / .8); }
+.controls { position: sticky; top: 0; z-index: 20; background: #f1f1f0; padding: 10px 0; display: flex; gap: 8px; align-items: center; font: 500 13px/1 var(--font-sans); border-bottom: 1px solid rgb(5 5 5 / .06); }
+.controls .seg-doc { display: inline-flex; padding: 3px; border-radius: 999px; background: #e6e6e4; }
+.controls button { font: inherit; letter-spacing: .02em; border: 0; background: transparent; height: 26px; padding: 0 12px; border-radius: 999px; cursor: pointer; color: rgb(5 5 5 / .6); }
+.controls button[aria-pressed="true"] { background: #fff; color: rgb(5 5 5 / .8); outline: 1px solid rgb(5 5 5 / .10); outline-offset: -1px; }
+.gallery { display: flex; flex-wrap: wrap; gap: 48px 32px; margin-top: 16px; }
+.shot { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.shot figcaption { font: 400 13px/1.5 var(--font-sans); color: rgb(5 5 5 / .6); max-width: 360px; }
+.shot figcaption b { font-weight: 500; color: rgb(5 5 5 / .8); }
+.pair { display: flex; gap: 20px; }
+body.only-light .pair > .dark, body.only-dark .pair > .light { display: none; }
+
+/* ---------- Phone: 360 x 760 dp at 1:1 ---------- */
+.phone { width: 360px; height: 760px; border-radius: 32px; background: var(--page); color: var(--text-1); position: relative; overflow: hidden; outline: 6px solid #0c0c0c; outline-offset: 0; display: flex; flex-direction: column; font: 400 14px/1.5 var(--font-sans); }
+.sbar { height: 32px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font: 500 12px/1 var(--font-sans); color: var(--text-1); }
+.gest { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 96px; height: 4px; border-radius: 999px; background: var(--text-3); }
+.appbar { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.appbar .grow { flex: 1; }
+.content { flex: 1; overflow: hidden; padding: 8px 16px 88px; display: flex; flex-direction: column; gap: 24px; }
+.content > * { flex-shrink: 0; }
+.group { display: flex; flex-direction: column; gap: 12px; }
+.group-tight { display: flex; flex-direction: column; gap: 8px; }
+.row-actions { display: flex; gap: 8px; }
+
+/* Icons: Phosphor-style outline, regular weight (line 1/16 of size) */
+.ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.lg { width: 16px; height: 16px; }
+.ic.xl { width: 20px; height: 20px; }
+
+/* Buttons. Primary: ink glass. Secondary: flat. Destructive: coral glass. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--control); padding: 0 14px; border-radius: var(--radius-pill); border: 0; font: 500 13px/1 var(--font-sans); letter-spacing: .02em; white-space: nowrap; }
+.btn.lg { height: var(--control-lg); padding: 0 16px; font-size: 14px; }
+.btn.sm { height: var(--control-sm); padding: 0 10px; font-size: 12px; }
+.btn.block { width: 100%; }
+.glass { color: var(--glass-ink-text); background:
+  linear-gradient(to bottom, var(--glass-sheen), transparent 55%),
+  radial-gradient(120% 90% at 50% 110%, var(--glass-core), transparent 70%),
+  var(--glass-ink-base);
+  outline: 1px solid var(--glass-ink-ring); outline-offset: -1px; }
+.glass.coral { color: var(--glass-coral-text); background:
+  linear-gradient(to bottom, rgb(255 255 255 / .22), transparent 55%),
+  radial-gradient(120% 90% at 50% 110%, rgb(0 0 0 / .18), transparent 70%),
+  var(--glass-coral-base);
+  outline: 1px solid var(--glass-coral-ring); outline-offset: -1px; }
+.flat { background: var(--paper); color: var(--text-1); outline: 1px solid var(--line-control); outline-offset: -1px; }
+.ghost { background: transparent; color: var(--text-1); }
+.icon-btn { width: var(--control); padding: 0; }
+.icon-btn.lg { width: var(--control-lg); }
+
+/* Card: shell (14) with panel (11) 3px inside; footer row on the shell */
+.shell { background: var(--shell); border-radius: var(--radius-shell); padding: var(--shell-inset); outline: 1px solid var(--line-faint); outline-offset: -1px; }
+.panel { background: var(--paper); border-radius: var(--radius-panel); padding: 12px; outline: 1px solid var(--line-faint); outline-offset: -1px; }
+.panel.rows { padding: 0 12px; }
+.shell-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: var(--shell-foot-inset) var(--shell-foot-inset) var(--shell-foot-inset) 12px; }
+
+/* Rows (36) with rule-row */
+.r { min-height: var(--row); display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.r + .r { border-top: 1px solid var(--line-faint); }
+.r .txt { flex: 1; min-width: 0; }
+.r .val { color: var(--text-2); }
+.r .ic { color: var(--text-3); }
+
+/* Switch: under 20px tall, empty edge in line-strong; on is ink */
+.sw { width: 32px; height: 18px; border-radius: 999px; outline: 1px solid var(--line-strong); outline-offset: -1px; position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--text-3); top: 2px; left: 2px; }
+.sw.on { background: var(--ink); outline: 0; }
+.sw.on::after { background: var(--paper); left: 16px; }
+.sw.off-dis { opacity: .5; }
+
+/* Field: pill, paper, line-control; focus darkens to line-focus */
+.field { height: var(--control); border-radius: var(--radius-pill); background: var(--paper); outline: 1px solid var(--line-control); outline-offset: -1px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 12px; }
+.field.lg { height: var(--control-lg); }
+.field.focus { outline: 1px solid var(--line-focus); outline-offset: -1px; }
+.field .v { flex: 1; }
+.field .ph { flex: 1; color: var(--text-3); }
+.textarea { border-radius: var(--radius-overlay); background: var(--paper); outline: 1px solid var(--line-control); outline-offset: -1px; padding: 8px 12px; }
+.lbl { display: block; margin-bottom: 8px; }
+.hint { margin-top: 4px; color: var(--text-2); }
+
+/* Segmented control: field track, paper thumb with a ring */
+.seg { display: flex; height: var(--control); padding: 2px; border-radius: var(--radius-pill); background: var(--field); }
+.seg span { flex: 1; border-radius: var(--radius-pill); display: grid; place-items: center; color: var(--text-2); }
+.seg span.on { background: var(--paper); color: var(--text-1); outline: 1px solid var(--line); outline-offset: -1px; }
+
+/* Progress: field track, ink fill */
+.prog { height: 6px; border-radius: 999px; background: var(--field); overflow: hidden; }
+.prog.sm { height: 4px; } .prog.lg { height: 8px; }
+.prog i { display: block; height: 100%; background: var(--ink); border-radius: 999px; }
+
+/* Slider (a progress track with a thumb) */
+.slider { display: flex; align-items: center; gap: 12px; }
+.slider .tr { position: relative; flex: 1; height: 4px; border-radius: 999px; background: var(--field); }
+.slider .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--ink); }
+.slider .tr b { position: absolute; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); outline: 1px solid var(--line-strong); outline-offset: -1px; }
+
+/* Status: glyph and word, never a dot */
+.status { display: inline-flex; align-items: center; gap: 4px; }
+.status.ok { color: var(--ok-text); } .status.warn { color: var(--warn-text); } .status.fail { color: var(--fail-text); }
+.status .ic { width: 12px; height: 12px; }
+.alert { border-radius: var(--radius-overlay); padding: 8px 12px; display: flex; gap: 8px; align-items: flex-start; }
+.alert.warn { background: var(--warn-tint); color: var(--warn-text); }
+.alert .ic { margin-top: 2px; }
+
+/* Bottom navigation: the pill tab. Shell track, paper thumb, text labels */
+.tabs { position: absolute; left: 16px; right: 16px; bottom: 24px; display: flex; padding: 2px; border-radius: var(--radius-pill); background: var(--shell); outline: 1px solid var(--line); outline-offset: -1px; }
+.tabs span { flex: 1; height: var(--control-lg); border-radius: var(--radius-pill); display: grid; place-items: center; font: 500 13px/1 var(--font-sans); letter-spacing: .02em; color: var(--text-2); }
+.tabs span.on { background: var(--paper); color: var(--text-1); outline: 1px solid var(--line); outline-offset: -1px; }
+
+/* Overlay surfaces: paper + 1px ring on the page; dialog = shell + panel */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.menu { position: absolute; background: var(--paper); border-radius: var(--radius-overlay); outline: 1px solid var(--line); outline-offset: -1px; padding: 4px; min-width: 192px; }
+.menu .menu-r { height: 32px; }
+.dialog { position: absolute; left: 20px; right: 20px; top: 50%; transform: translateY(-50%); }
+.menu-r { height: var(--row); display: flex; align-items: center; justify-content: space-between; border-radius: var(--radius-tag); padding: 0 8px; }
+.menu-r.hover { background: var(--hover); }
+.checkbox { width: 16px; height: 16px; border-radius: var(--radius-tag); outline: 1px solid var(--line-strong); outline-offset: -1px; display: grid; place-items: center; }
+.checkbox.on { background: var(--ink); outline: 0; color: var(--paper); }
+.checkbox.dis { opacity: .4; }
+
+/* App underneath an overlay */
+.under { position: absolute; inset: 32px 0 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--page); }
+.under .bar { height: 48px; border-radius: 11px; background: var(--shell); }
+.strip { position: absolute; left: 12px; right: 12px; top: 44px; background: var(--paper); border-radius: var(--radius-overlay); outline: 1px solid var(--line-control); outline-offset: -1px; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.strip .prog { position: absolute; left: 1px; right: 1px; bottom: 1px; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+
+/* Break screen: the user's colours are content; shown with the proposed
+   Glaze default (paper and ink) and with BreakTimer's teal. */
+.brk { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 80px 24px 40px; gap: 16px; }
+.brk.paper { background: var(--page); color: var(--text-1); }
+.brk.teal { background: #073028; color: #ffffff; }
+.brk.teal .t2c { color: rgb(255 255 255 / .8); }
+.brk.teal .prog { background: rgb(255 255 255 / .2); } .brk.teal .prog i { background: #fff; }
+.brk.teal .flatc { background: transparent; color: #fff; outline: 1px solid rgb(255 255 255 / .5); outline-offset: -1px; }
+.brk .grow { flex: 1; }
+.cardmode { position: absolute; left: 16px; right: 16px; top: 200px; }
+
+.shade { position: absolute; inset: 0; background: var(--page); padding: 44px 12px; display: flex; flex-direction: column; gap: 8px; }
+.qs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.qs div { height: 64px; border-radius: var(--radius-shell); background: var(--shell); outline: 1px solid var(--line-faint); outline-offset: -1px; display: flex; flex-direction: column; justify-content: center; padding: 0 16px; }
+.qs div.on { background: var(--ink); color: var(--text-inverse); }
+.ntf { background: var(--paper); border-radius: var(--radius-overlay); outline: 1px solid var(--line); outline-offset: -1px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.ntf .acts { display: flex; gap: 8px; margin-top: 8px; }
+
+.ob { flex: 1; display: flex; flex-direction: column; padding: 16px 16px 28px; gap: 24px; }
+.ob .grow { flex: 1; }
+.steps { display: flex; gap: 4px; }
+.steps i { flex: 1; height: 4px; border-radius: 999px; background: var(--field); }
+.steps i.on { background: var(--ink); }
+.empty-glyph { width: 40px; height: 40px; stroke-width: 1; color: var(--text-3); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+  <symbol id="caret" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="19" cy="12" r=".9"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+  <symbol id="warning" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M4 9.5h4l5-4v13l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="coffee" viewBox="0 0 24 24"><path d="M5 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5v2M11 3.5v2M14 3.5v2"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+</defs></svg>
+
+<div class="doc">
+  <p><span class="tag">Concept v3</span><span class="tag">Built on Glaze</span><span class="tag">Awaiting approval</span></p>
+  <h1>Blink in Glaze</h1>
+  <p>v2 took its look from the smart-home references and broke most of Glaze. v3 starts from Glaze's nine foundations and keeps from the references only what Glaze allows: monochrome, pill controls, one solid action, a schedule set as From and Until, large calm type. Ink and paper; the ink glass button is the one signature; colour appears only as status with its word.</p>
+
+  <div class="controls">
+    <span class="seg-doc" role="group" aria-label="Theme">
+      <button type="button" data-mode="both" aria-pressed="true">Light and dark</button>
+      <button type="button" data-mode="light" aria-pressed="false">Light</button>
+      <button type="button" data-mode="dark" aria-pressed="false">Dark</button>
+    </span>
+  </div>
+
+  <ol class="toc">
+    <li><a href="#changes">What changed from v2, rule by rule</a></li>
+    <li><a href="#android">Glaze on Android</a></li>
+    <li><a href="#nav">Structure</a></li>
+    <li><a href="#onboarding">Onboarding</a></li>
+    <li><a href="#home">Home</a></li>
+    <li><a href="#schedule">Schedule</a></li>
+    <li><a href="#look">Look</a></li>
+    <li><a href="#settings">Settings</a></li>
+    <li><a href="#overlay">Break overlay</a></li>
+    <li><a href="#shade">Shade and tile</a></li>
+    <li><a href="#motion">Motion</a></li>
+    <li><a href="#states">States</a></li>
+    <li><a href="#parity">Parity map</a></li>
+    <li><a href="#preflight">Glaze pre-flight</a></li>
+    <li><a href="#decisions">Decisions for you</a></li>
+  </ol>
+
+  <h2 id="changes">1. What changed from v2, rule by rule</h2>
+  <table>
+    <tr><th>v2 element</th><th>Glaze rule it broke</th><th>v3</th></tr>
+    <tr><td>Lime, sage, sand or teal highlight for "on"</td><td>color-status-only; reject: no brand accent</td><td>On is ink: a filled switch, a selected thumb. No accent anywhere</td></tr>
+    <tr><td>Icons in circles beside every label</td><td>anti-slop-no-icon-tiles, iconography-no-tiles, iconography-earn-it</td><td>Icons only where the shape is faster than a word: back, add, remove, more, play, copy. 14 px in controls</td></tr>
+    <tr><td>Bento of four equal tiles</td><td>anti-slop-no-stat-cards, anti-slop-earn-the-card</td><td>A sentence for the schedule; switches as rows in one card</td></tr>
+    <tr><td>"Good afternoon" above the title</td><td>anti-slop-no-eyebrow</td><td>The title alone</td></tr>
+    <tr><td>Shadows on the strip and cards; blur on the tab bar</td><td>elevation-no-shadows, anti-slop-no-decoration</td><td>Overlays are paper with a 1px ring; cards are shell and panel</td></tr>
+    <tr><td>Rings drawn with box-shadow; a bottom sheet</td><td>elevation-no-shadows; motion reject: no dialog that slides</td><td>Every ring is a 1 px line; Disable opens a menu anchored to its button</td></tr>
+    <tr><td>Hints in small grey caption text</td><td>color-reading-text; type-caption is not for sentences that must be read</td><td>Hints in type-body-sm, text-2 (5.5:1); row names in type-label</td></tr>
+    <tr><td>Radii 28, 20, 32</td><td>radius-named; scale is pill, 14, 11, 10, 6</td><td>Controls pills; cards 14 and 11; overlays and sheets 10; tags 6</td></tr>
+    <tr><td>Weight 300, 60 px numerals</td><td>typography-roles (28 px top), typography-one-cut</td><td>Numbers as data (tabular) inside type roles; the title role is the largest text</td></tr>
+    <tr><td>Breathing loop on the break</td><td>motion-one-loop</td><td>A determinate progress bar; nothing loops</td></tr>
+    <tr><td>Springs on sheets and the slide-to-end knob</td><td>motion-no-springs</td><td>Ease-out to a stop; slide to end becomes a flat button</td></tr>
+    <tr><td>Tick dial</td><td>no circular meter in Glaze; decoration around a number</td><td>Large progress bar (8 px, the one task on the screen); see decision 3</td></tr>
+    <tr><td>Product-photo stand-ins, gradients</td><td>anti-slop-no-decoration</td><td>None. The only gradient is the glass drawn inside the primary button</td></tr>
+  </table>
+
+  <h3>Foundations applied</h3>
+  <p>All nine files in <code>docs/design-system</code>: anti-slop, borders and lines, colour, elevation, iconography, motion, radius, space, typography. Every value in the mockups is a token from their tables; the pre-flight in section 14 counts the rules that are easiest to break.</p>
+
+  <h2 id="android">2. Glaze on Android</h2>
+  <p>Glaze is written for the web in px. On Android, 1 px becomes 1 dp, and four adaptations keep it usable by touch without breaking its look:</p>
+  <ul>
+    <li><b>Touch targets.</b> Controls keep their Glaze heights (26, 32, 36). Each gets an invisible hit area of at least 48 by 48 dp, and neighbours keep 8 dp or more between them (space-touch). Android's accessibility checks pass; the eye sees Glaze.</li>
+    <li><b>Rows.</b> One-line rows are 36 dp; a row with a hint grows with its text. Whole rows are the touch target for their switch.</li>
+    <li><b>Fonts.</b> Geist and Geist Mono (OFL) are bundled, as Glaze's fallback order names them. Inter is removed.</li>
+    <li><b>Glass.</b> Drawn inside the shape in Flutter: base colour, a sheen gradient over the top half, a dark core at the bottom, a 1 px rim, all in one decoration. No shadow. Press: scale 0.99 in 50 ms, sheen off, core darker; back in 200 ms.</li>
+    <li><b>System surfaces.</b> The notification shade, Quick Settings and the share sheet stay system-drawn; only their text and actions are ours.</li>
+  </ul>
+
+  <h2 id="nav">3. Structure</h2>
+  <p>Four peer tabs in a pill tab at the bottom: Home, Schedule, Look, Settings. Text labels, not icons (iconography-earn-it). The paper thumb slides on <code>--dur-slide</code>. Pages pushed from a tab keep the tab; Back returns. Menus open from their control; dialogs sit over a scrim. No bottom sheets: Glaze has no dialog that slides. Onboarding is a one-way door: finishing replaces it with Home.</p>
+
+  <h2 id="onboarding">4. Onboarding</h2>
+  <div class="gallery" id="g-ob"></div>
+
+  <h2 id="home">5. Home</h2>
+  <p>The engine's status line is the title. One sentence says how the schedule works today. The large progress bar runs to the next break. One ink glass button. The four switches people reach for live in one card as rows.</p>
+  <div class="gallery" id="g-home"></div>
+
+  <h2 id="schedule">6. Schedule</h2>
+  <div class="gallery" id="g-schedule"></div>
+
+  <h2 id="look">7. Look</h2>
+  <p>The preview is the break as it will appear, in the user's colours: colour here is content the user chose, not chrome.</p>
+  <div class="gallery" id="g-look"></div>
+
+  <h2 id="settings">8. Settings</h2>
+  <div class="gallery" id="g-settings"></div>
+
+  <h2 id="overlay">9. Break overlay</h2>
+  <p>The strip follows the system theme as an overlay: paper with a <code>line-control</code> ring, strengthened from <code>line</code> because it sits over any app (elevation-ring-not-shadow). The break screen uses the user's colours; shown with the proposed Glaze default and with BreakTimer's teal.</p>
+  <div class="gallery" id="g-overlay"></div>
+
+  <h2 id="shade">10. Shade and tile</h2>
+  <div class="gallery" id="g-shade"></div>
+
+  <h2 id="motion">11. Motion (Glaze tokens)</h2>
+  <table>
+    <tr><th>Moment</th><th>Motion</th><th>Token</th></tr>
+    <tr><td>Press on the glass button</td><td>Scale 0.99, sheen off, core darker; back in 200 ms</td><td><code>--dur-glass-press</code>, <code>--dur-glass-release</code></td></tr>
+    <tr><td>Press on a flat control, a row</td><td>Scale 0.97 (flat), a row washes to <code>--pressed</code></td><td><code>--dur-press</code></td></tr>
+    <tr><td>Switch, field line, hover</td><td>Colour change, ease-out</td><td><code>--dur-state</code></td></tr>
+    <tr><td>Tab and segmented thumb</td><td>The paper thumb slides; labels cross-fade</td><td><code>--dur-slide</code></td></tr>
+    <tr><td>Menu and dialog in</td><td>The Disable menu slides 4 dp from its button as it fades; a dialog settles from 0.97 over the scrim</td><td><code>--dur-overlay</code>, <code>--overlay-shift</code>, <code>--scale-overlay</code></td></tr>
+    <tr><td>Overlay out</td><td>The way it came, faster, ease-in</td><td><code>--dur-state</code>, <code>--ease-in</code></td></tr>
+    <tr><td>Strip arrives over another app</td><td>Slides 4 dp down from the top edge as it fades</td><td><code>--dur-overlay</code></td></tr>
+    <tr><td>Break screen</td><td>Fades in; the progress bar fills; nothing loops. BreakTimer's 500 ms card entrance is replaced by <code>--dur-overlay</code> (a deviation from FR-OVL-6, decision 5)</td><td><code>--dur-overlay</code></td></tr>
+    <tr><td>Push and pop</td><td>Platform default with predictive back</td><td>—</td></tr>
+    <tr><td>Reduced motion</td><td>Durations and press scale go to zero</td><td>motion-reduced</td></tr>
+  </table>
+
+  <h2 id="states">12. States</h2>
+  <table>
+    <tr><th>Surface</th><th>States</th></tr>
+    <tr><td>Home</td><td>Counting down; disabled for a time; disabled; outside working hours; in a break; engine starting (title in <code>--stale</code> after <code>--wait-show</code>, no spinner); engine unreachable (warn alert with its word and Retry)</td></tr>
+    <tr><td>Permissions</td><td>Each with a glyph and a word: Allowed (ok), Needed (warn); never a dot</td></tr>
+    <tr><td>Fields</td><td>Rest (line-control), focus (line-focus), invalid (fail line with an error word under it), disabled (text-disabled)</td></tr>
+    <tr><td>Buttons</td><td>Rest, pressed, pending (the arc, the one loop), disabled</td></tr>
+    <tr><td>Working hours</td><td>Day off ("Off" as a word in the table), several ranges, last range has no remove</td></tr>
+  </table>
+
+  <h2 id="parity">13. Parity map</h2>
+  <table>
+    <tr><th>Today</th><th>v3</th></tr>
+    <tr><td>Home: status, Start break now, Disable…, Enable; menu: Settings, About, Quit</td><td>Home tab; About and Quit in Settings</td></tr>
+    <tr><td>General: Breaks, Type, Frequency, Length</td><td>Schedule tab</td></tr>
+    <tr><td>General: Title, Message; Customization: colours, backdrop, opacity, sound, volume, silenced</td><td>Look tab</td></tr>
+    <tr><td>General: Smart Breaks, Snooze, Skip, Advanced</td><td>Settings tab; Breaks and Smart breaks also on Home</td></tr>
+    <tr><td>Working Hours tab</td><td>Schedule tab: a table of days, a day page with From and Until fields, copy</td></tr>
+    <tr><td>System tab, About</td><td>Settings tab</td></tr>
+    <tr><td>Strip, break, fallback, notifications, tile, shortcuts</td><td>Restyled; behaviour and engine strings unchanged</td></tr>
+  </table>
+
+  <h2 id="preflight">14. Glaze pre-flight</h2>
+  <table>
+    <tr><th>Check</th><th>Count in v3</th></tr>
+    <tr><td>Colours outside status</td><td>0 in chrome. Break screen colours are the user's content</td></tr>
+    <tr><td>Status colour without its word</td><td>0</td></tr>
+    <tr><td>box-shadow, blur, gradients</td><td>0 box-shadow in the file. Gradients only as the glass layers inside the primary and destructive buttons</td></tr>
+    <tr><td>Off-grid values</td><td>0 outside controls; 2 dp half steps inside controls; 3 dp only as the shell inset</td></tr>
+    <tr><td>Sentences in text-3 or type-caption</td><td>0; text-3 only for icons beside labels and placeholders</td></tr>
+    <tr><td>Radii</td><td>pill, 14, 11, 10, 6 only</td></tr>
+    <tr><td>Type</td><td>roles only: 28, 20, 16, 14, 13, 12; weights 400 and 500; sentence case; no capitals</td></tr>
+    <tr><td>Icons in tiles or circles; eyebrows; stat-card rows; emoji</td><td>0</td></tr>
+    <tr><td>Ink glass buttons per screen</td><td>1 at most</td></tr>
+    <tr><td>Loops</td><td>0 (the pending arc only while work runs)</td></tr>
+    <tr><td>Box in a box</td><td>0, apart from the panel inside its shell</td></tr>
+  </table>
+
+  <h2 id="decisions">15. Decisions for you</h2>
+  <ol>
+    <li><b>Direction</b>: approve v3, or point at what to change.</li>
+    <li><b>Break screen default</b>: Glaze paper and ink (follows light and dark), or BreakTimer's teal (desktop parity). The user can pick either; this sets the default.</li>
+    <li><b>No dial</b>: Glaze has no circular meter, so Home uses its large progress bar. If you want the dial, it would be added to the system as an ink-only meter component, outside the current foundations.</li>
+    <li><b>Instant apply</b> instead of a Save button (recommended, as before).</li>
+    <li><b>Motion deviations from BreakTimer</b>: overlay and break transitions take Glaze's 200 ms tokens instead of BreakTimer's 300 and 500 ms (FR-OVL-3, FR-OVL-6, FR-OVL-7).</li>
+    <li><b>Commit the design system</b>: <code>docs/design-system</code> is untracked. Commit it with the redesign so the rules ship with the code?</li>
+  </ol>
+</div>
+
+<script>
+const I = (id, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
+const sbar = () => `<div class="sbar"><span class="data">9:41</span><span class="data">86%</span></div>`;
+const phone = (inner, t) => `<div class="phone ${t}">${sbar()}${inner}<div class="gest"></div></div>`;
+const shot = (name, desc, fn) => `<figure class="shot"><div class="pair">${['light', 'dark'].map(t => phone(fn(t), t)).join('')}</div><figcaption><b>${name}.</b> ${desc}</figcaption></figure>`;
+const tabs = (on) => `<div class="tabs" role="tablist">${['Home', 'Schedule', 'Look', 'Settings'].map((n, i) => `<span class="${i === on ? 'on' : ''}">${n}</span>`).join('')}</div>`;
+const sw = (on, dis) => `<span class="sw ${on ? 'on' : ''} ${dis ? 'off-dis' : ''}" role="switch" aria-checked="${on}"></span>`;
+const row = (title, opts = {}) => `<div class="r"><div class="txt"><div class="type-label t1">${title}</div>${opts.hint ? `<div class="type-body-sm t2">${opts.hint}</div>` : ''}</div>${opts.val ? `<span class="type-body-sm val data">${opts.val}</span>` : ''}${opts.trail ?? ''}</div>`;
+const caret = I('caret');
+const backBar = (more = false) => `<div class="appbar"><button class="btn ghost icon-btn" aria-label="Back">${I('back', 'lg')}</button><span class="grow"></span>${more ? `<button class="btn ghost icon-btn" aria-label="More">${I('more', 'lg')}</button>` : ''}</div>`;
+const card = (inner, foot = '') => `<div class="shell"><div class="panel rows">${inner}</div>${foot ? `<div class="shell-foot">${foot}</div>` : ''}</div>`;
+
+/* Onboarding */
+const ob = (step, title, body, extra, primary, secondary) => () => `<div class="ob"><div class="steps">${[0, 1, 2].map(i => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div><div class="group"><div class="type-title t1">${title}</div><div class="type-body t2">${body}</div></div>${extra}<div class="grow"></div><div class="group-tight"><button class="btn lg block glass">${primary}</button>${secondary ? `<button class="btn lg block ghost">${secondary}</button>` : ''}</div></div>`;
+document.getElementById('g-ob').innerHTML = [
+  shot('Welcome', 'Title and one sentence; the step bar is progress, not a label. One ink glass button.', ob(0, 'Breaks that fit your day', 'Blink reminds you to rest your eyes and stretch, then gets out of the way. You will find it in your notification shade, the Quick Settings tile and the app shortcuts.', '', 'Continue')),
+  shot('Permissions', 'Each permission is a row with its state as a glyph and a word; the row\'s button opens the system screen.', ob(1, 'Three permissions', 'Each one keeps breaks on time. You can change them later in Settings.', card(
+    row('Notifications', { hint: 'Status and break reminders', trail: `<span class="status ok type-caption">${I('check-circle')}Allowed</span>` }) +
+    row('Appear over other apps', { hint: 'Shows the break reminder over the app you use', trail: `<button class="btn sm flat">Allow</button>` }) +
+    row('Unrestricted battery use', { hint: 'Lets Blink restart itself if it is stopped', trail: `<button class="btn sm flat">Allow</button>` })), 'Continue', 'Not now')),
+  shot('Done', 'The extreme battery saver note is the one alert, in warn with its word. Finishing replaces onboarding with Home.', ob(2, 'You are set', 'Breaks start at the next working hour. Change the schedule any time from the Schedule tab.', `<div class="alert warn type-body-sm">${I('warning')}<span><b style="font-weight:500">Extreme Battery Saver</b> pauses Blink unless you add it to Essential apps.</span></div>`, 'Start using Blink')),
+].join('');
+
+/* Home */
+const quick = (breaksOn = true) => card(
+  row('Breaks', { hint: breaksOn ? 'On' : 'Off for 39 min', trail: sw(breaksOn) }) +
+  row('Working hours', { hint: '9:00 to 18:00, Monday to Friday', trail: sw(true) }) +
+  row('Smart breaks', { hint: 'Away 5 min counts as a break', trail: sw(true) }) +
+  row('Sound', { val: 'Gong', trail: caret }));
+const homeBar0 = `<div class="appbar"></div>`;
+document.getElementById('g-home').innerHTML = [
+  shot('Counting down', 'Title is the engine\'s status line. The sentence carries the numbers (no stat cards). Progress lg is the one task on the screen.', () => `${homeBar0}<div class="content"><div class="group"><div class="type-title t1">Next break in 13 minutes</div><div class="type-body t2">At <span class="data">14:32</span>. A <span class="data">2</span>-minute break every <span class="data">28</span> minutes, until <span class="data">18:00</span>.</div><div class="prog lg" role="progressbar" aria-valuenow="54"><i style="width:54%"></i></div></div><div class="group-tight"><button class="btn lg block glass">Start break now</button><button class="btn lg block flat">Disable…</button></div>${quick(true)}</div>${tabs(0)}`),
+  shot('Disabled for a while', 'Same layout; the progress bar now runs to the moment breaks resume. Enable is the ink action.', () => `${homeBar0}<div class="content"><div class="group"><div class="type-title t1">Disabled for 39m</div><div class="type-body t2">Breaks resume at <span class="data">15:20</span>.</div><div class="prog lg"><i style="width:35%"></i></div></div><div class="group-tight"><button class="btn lg block glass">Enable</button><button class="btn lg block flat">Start break now</button></div>${quick(false)}</div>${tabs(0)}`),
+  shot('Outside working hours', 'No bar to show. The sentence says when breaks come back; Start break now stays available.', () => `${homeBar0}<div class="content"><div class="group"><div class="type-title t1">Outside of working hours</div><div class="type-body t2">Breaks resume tomorrow at <span class="data">9:00</span>.</div></div><div class="group-tight"><button class="btn lg block glass">Start break now</button><button class="btn lg block flat">Disable…</button></div>${quick(true)}</div>${tabs(0)}`),
+  shot('Disable menu', 'A menu anchored to Disable…: paper, a 1 px ring, 10 radius, 32 rows; it slides 4 dp from the button. Tapping a duration applies and closes. No scrim: a menu is not modal.', () => `${homeBar0}<div class="content"><div class="group"><div class="type-title t1">Next break in 13 minutes</div><div class="type-body t2">At <span class="data">14:32</span>. A <span class="data">2</span>-minute break every <span class="data">28</span> minutes, until <span class="data">18:00</span>.</div><div class="prog lg"><i style="width:54%"></i></div></div><div class="group-tight"><button class="btn lg block glass">Start break now</button><button class="btn lg block flat" style="background:var(--hover)">Disable…</button></div></div><div class="menu" style="left:16px;top:304px;width:216px">${['30 minutes', '1 hour', '2 hours', '4 hours', 'Rest of day', 'Indefinitely'].map((d, i) => `<div class="menu-r ${i === 1 ? 'hover' : ''}"><span class="type-label t1">${d}</span></div>`).join('')}</div>${tabs(0)}`),
+].join('');
+
+/* Schedule */
+const durField = (v) => `<div class="field lg"><span class="v type-body t1 data">${v}</span><button class="btn ghost icon-btn" aria-label="Decrease">${I('minus')}</button><button class="btn ghost icon-btn" aria-label="Increase">${I('add')}</button></div>`;
+const days = [['Monday', '9:00 to 18:00'], ['Tuesday', '9:00 to 18:00'], ['Wednesday', '9:00 to 18:00, 19:00 to 21:00'], ['Thursday', '9:00 to 18:00'], ['Friday', '9:00 to 18:00'], ['Saturday', 'Off'], ['Sunday', 'Off']];
+document.getElementById('g-schedule').innerHTML = [
+  shot('Schedule', 'Type as a segmented control; durations as pill fields with − and + (tap the value to type it). Working hours as a table: several numbers belong in a table.', () => `${homeBar0}<div class="content" style="gap:20px"><div class="type-title t1">Schedule</div><div class="group"><div><span class="lbl type-label t1">Type</span><div class="seg type-label"><span class="on">Popup break</span><span>Notification</span></div></div><div><span class="lbl type-label t1">Break every</span>${durField('28 min')}</div><div><span class="lbl type-label t1">Break lasts</span>${durField('2 min')}</div></div><div class="group-tight"><div class="r" style="padding:0"><div class="txt type-heading-sm t1">Working hours</div>${sw(true)}</div>${card(days.slice(0, 5).map(([d, v]) => row(d, { val: v.replace(', 19:00 to 21:00', ' +1'), trail: caret })).join(''))}</div></div>${tabs(1)}`),
+  shot('A working day', 'Pushed from the table. Ranges as pairs of pill fields; the last range has no remove. Copy opens a dialog.', () => `${backBar(true)}<div class="content" style="gap:20px"><div class="r" style="padding:0"><div class="txt type-title t1">Wednesday</div>${sw(true)}</div><div class="group">${[['9:00', '18:00', false], ['19:00', '21:00', true]].map(([a, b, rm]) => `<div class="row-actions" style="align-items:center"><div class="field lg" style="flex:1"><span class="v type-body t1 data">${a}</span></div><span class="type-body t2">to</span><div class="field lg" style="flex:1"><span class="v type-body t1 data">${b}</span></div>${rm ? `<button class="btn ghost icon-btn lg" aria-label="Remove range">${I('x', 'lg')}</button>` : `<span style="width:36px"></span>`}</div>`).join('')}</div><div class="row-actions"><button class="btn flat">${I('add')}Add range</button><button class="btn flat">${I('copy')}Copy to other days</button></div></div>`),
+  shot('Copy to other days', 'A dialog: shell with a panel, over the scrim. Wednesday is checked and disabled; Apply waits for a choice.', () => `${backBar(true)}<div class="content"><div class="type-title t1">Wednesday</div></div><div class="scrim"></div><div class="dialog"><div class="shell"><div class="panel"><div class="group"><div class="type-heading t1">Copy ranges to</div><div>${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => `<div class="menu-r"><span class="type-label t1">${d}</span><span class="checkbox ${i === 2 ? 'on dis' : i === 5 ? 'on' : ''}">${i === 2 || i === 5 ? I('check') : ''}</span></div>`).join('')}</div></div></div><div class="shell-foot" style="justify-content:flex-end"><button class="btn flat">Cancel</button><button class="btn glass">Apply</button></div></div></div>`),
+].join('');
+
+/* Look */
+document.getElementById('g-look').innerHTML = [
+  shot('Look', 'The preview card is the break in the user\'s colours. Title is a pill field; the message is a 10-radius text box (lines of text).', () => `${homeBar0}<div class="content" style="gap:20px"><div class="type-title t1">Look</div><div class="shell"><div class="panel" style="background:#073028;color:#fff;outline: 0;padding:16px"><div class="type-heading">Time for a break.</div><div class="type-body-sm" style="color:rgb(255 255 255 / .8);margin-top:4px">Rest your eyes. Stretch your legs.</div><div class="prog sm" style="background:rgb(255 255 255 / .2);margin-top:16px"><i style="width:40%;background:#fff"></i></div></div><div class="shell-foot"><span class="type-caption t2">Preview</span><button class="btn sm flat">${I('play')}Show it</button></div></div><div class="group"><div><span class="lbl type-label t1">Title</span><div class="field lg"><span class="v type-body t1">Time for a break.</span></div></div><div><span class="lbl type-label t1">Message</span><div class="textarea type-body t1">Rest your eyes.<br>Stretch your legs.<br>Breathe. Relax.</div></div></div></div>${tabs(2)}`),
+  shot('Colours, backdrop and sound', 'Same tab, scrolled. A swatch shows the chosen colour; the hex is mono because people copy it. Sound is a select with a play button.', () => `<div class="appbar"></div><div class="content" style="gap:20px"><div class="group"><div class="type-heading-sm t1">Colours</div>${card(row('Background', { trail: `<span class="mono t2">#073028</span><span style="width:16px;height:16px;border-radius:var(--radius-tag);background:#073028;outline: 1px solid var(--line); outline-offset: -1px"></span>` }) + row('Text', { trail: `<span class="mono t2">#FFFFFF</span><span style="width:16px;height:16px;border-radius:var(--radius-tag);background:#fff;outline: 1px solid var(--line-control); outline-offset: -1px"></span>` }) + row('Backdrop', { hint: 'Dim the screen behind the break', trail: sw(true) }) + `<div class="r"><div class="txt"><div class="type-body t1">Opacity</div></div><div class="slider" style="width:152px"><div class="tr"><i style="width:62%"></i><b style="left:calc(62% - 8px)"></b></div></div><span class="type-body t2 data" style="width:36px;text-align:right">70%</span></div>`, `<span></span><button class="btn sm flat">Reset</button>`)}</div><div class="group"><div class="type-heading-sm t1">Sound</div><div class="row-actions"><div class="field lg" style="flex:1"><span class="v type-body t1">Gong</span>${I('caret')}<span style="width:8px"></span></div><button class="btn lg flat icon-btn" aria-label="Play sound">${I('play', 'lg')}</button></div><div class="slider">${I('speaker')}<div class="tr"><i style="width:100%"></i><b style="left:calc(100% - 8px)"></b></div><span class="type-body t2 data">100%</span></div>${card(row('Play in silent and Do Not Disturb', { hint: 'Off: sounds follow your ringer', trail: sw(false) }))}</div></div>${tabs(2)}`),
+].join('');
+
+/* Settings */
+document.getElementById('g-settings').innerHTML = [
+  shot('Settings', 'Groups spaced 24 apart, each a card of rows. Permissions show their state as a word. Quit is the one coral glass, at the end.', () => `${homeBar0}<div class="content" style="gap:24px"><div class="type-title t1">Settings</div><div class="group-tight"><div class="type-heading-sm t1">Breaks</div>${card(row('Snooze', { hint: '3 min, no limit', trail: sw(true) }) + row('Skip', { hint: 'Skip a break without rescheduling it', trail: sw(false) }) + row('Immediately start breaks', { hint: 'No reminder first; Snooze and Skip are off', trail: sw(false) }) + row('Allow ending break early', { trail: sw(true) }) + row('Smart breaks', { val: '5 min', trail: caret }))}</div><div class="group-tight"><div class="type-heading-sm t1">Phone</div>${card(row('Start at boot', { trail: sw(true) }) + row('Status text', { val: 'Time to next break', trail: caret }) + row('Permissions', { trail: `<span class="status warn type-caption">${I('warning')}1 needed</span>${caret}` }))}</div></div>${tabs(3)}`),
+  shot('Settings, end of the list', 'About holds import, export, logs and licences. Quit asks first in a dialog.', () => `<div class="appbar"></div><div class="content" style="gap:20px">${card(row('About Blink', { val: '1.0.0', trail: caret }) + row('Import settings', { trail: caret }) + row('Export settings', { trail: caret }) + row('Share logs', { trail: caret }))}<button class="btn lg block glass coral">Quit Blink</button><div class="type-body-sm t2">Quit stops breaks until you open Blink again.</div></div>${tabs(3)}`),
+  shot('Permissions', 'Pushed page. Status glyph and word per row; the warn alert explains the one that is needed.', () => `${backBar()}<div class="content" style="gap:20px"><div class="type-title t1">Permissions</div>${card(row('Notifications', { hint: 'Status and break reminders', trail: `<span class="status ok type-caption">${I('check-circle')}Allowed</span>` }) + row('Appear over other apps', { hint: 'Without it, breaks come as notifications', trail: `<button class="btn sm flat">Allow</button>` }) + row('Unrestricted battery use', { hint: 'Lets Blink restart itself', trail: `<span class="status ok type-caption">${I('check-circle')}Allowed</span>` }))}<div class="alert warn type-body-sm">${I('warning')}<span>Extreme Battery Saver pauses Blink unless you add it to Essential apps.</span></div></div>`),
+].join('');
+
+/* Overlay */
+const under = `<div class="under"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>`;
+const strip = (title, p) => `<div class="strip"><div><div class="type-heading-sm t1">${title}</div><div class="type-caption t2">28m since last break</div></div><div class="row-actions"><button class="btn glass" style="flex:1">Start</button><button class="btn flat" style="flex:1">Snooze</button><button class="btn flat" style="flex:1">Skip</button></div>${p != null ? `<div class="prog sm"><i style="width:${p * 100}%;border-radius:0"></i></div>` : ''}</div>`;
+document.getElementById('g-overlay').innerHTML = [
+  shot('Strip, grace', 'Paper over the app with a line-control ring, 10 radius, no shadow. Start is ink glass; Snooze and Skip flat.', () => `${under}${strip('Start your break when ready...', null)}`),
+  shot('Strip, countdown', 'After 60 s a small progress bar runs along the bottom edge to the automatic start.', () => `${under}${strip('Break starting in 45s...', .25)}`),
+  shot('Break, Glaze default', 'Page and ink, following the system theme. Title, message, remaining time as data, the large progress bar. The flat button reads Cancel break before halfway and End break after, as in BreakTimer.', () => `<div class="brk paper"><div class="group"><div class="type-title t1">Time for a break.</div><div class="type-body t2">Rest your eyes.<br>Stretch your legs.<br>Breathe. Relax.</div></div><div class="grow"></div><div class="group-tight"><div class="type-heading t1 data">1:14 left</div><div class="prog lg"><i style="width:38%"></i></div></div><button class="btn lg block flat">Cancel break</button></div>`),
+  shot('Break, BreakTimer teal', 'The same layout in the user\'s colours (desktop default). Colour is content here.', () => `<div class="brk teal"><div class="group"><div class="type-title">Time for a break.</div><div class="type-body t2c">Rest your eyes.<br>Stretch your legs.<br>Breathe. Relax.</div></div><div class="grow"></div><div class="group-tight"><div class="type-heading data">1:14 left</div><div class="prog lg"><i style="width:38%"></i></div></div><button class="btn lg block flatc">Cancel break</button></div>`),
+  shot('Break, without backdrop', 'Card mode: a shell with a panel; the rest of the screen stays usable, so no scrim.', () => `${under}<div class="cardmode"><div class="shell"><div class="panel"><div class="group"><div class="type-heading t1">Time for a break.</div><div class="type-body-sm t2">Rest your eyes. Stretch your legs. Breathe. Relax.</div><div class="prog"><i style="width:38%"></i></div></div></div><div class="shell-foot"><span class="type-caption t2 data">1:14 left</span><button class="btn sm flat">Cancel break</button></div></div></div>`),
+].join('');
+
+/* Shade */
+document.getElementById('g-shade').innerHTML = [
+  shot('Shade and tile', 'System-drawn; our text and actions only. The tile is ink when breaks are on.', () => `<div class="shade"><div class="qs"><div class="on"><span class="type-label">Breaks</span><span class="type-caption data">13m</span></div><div><span class="type-label t1">Do Not Disturb</span><span class="type-caption t2">Off</span></div></div><div class="ntf"><span class="type-caption t2">Blink · now</span><span class="type-label t1">Next break in 13 minutes</span><div class="acts"><button class="btn sm flat">Start break now</button><button class="btn sm flat">Disable 1 hour</button><button class="btn sm flat">Settings</button></div></div></div>`),
+  shot('Fallback and detected break', 'Without the overlay permission the break arrives here; Start opens the break screen.', () => `<div class="shade"><div class="ntf"><span class="type-caption t2">Blink · now</span><span class="type-label t1">Time for a break!</span><span class="type-body-sm t2">Rest your eyes. Stretch your legs. Breathe. Relax.</span><div class="acts"><button class="btn sm flat">Start</button><button class="btn sm flat">Snooze</button><button class="btn sm flat">Skip</button></div></div><div class="ntf"><span class="type-caption t2">Blink · 2 min ago</span><span class="type-label t1">Break automatically detected</span><span class="type-body-sm t2 data">Away for 00:06:12</span></div></div>`),
+].join('');
+
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.controls button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.body.classList.remove('only-light', 'only-dark');
+  if (b.dataset.mode !== 'both') document.body.classList.add('only-' + b.dataset.mode);
+}));
+</script>
+</body>
+</html>
