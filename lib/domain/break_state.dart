@@ -173,7 +173,19 @@ final class BreakState {
       other is BreakState && _mapEquals(other.toJson(), toJson());
 
   @override
-  int get hashCode => Object.hashAll(toJson().values);
+  int get hashCode => Object.hash(
+    lastCompletedBreakTime,
+    breakTime,
+    havingBreak,
+    postponedCount,
+    idleStart,
+    lockStart,
+    lastTick,
+    startedFromTray,
+    currentBreakStartTime,
+    session,
+    disableEndTime,
+  );
 
   @override
   String toString() => 'BreakState(${toJson()})';

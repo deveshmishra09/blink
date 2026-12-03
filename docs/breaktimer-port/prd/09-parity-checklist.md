@@ -16,7 +16,7 @@ Every row is a test. "Source" points to the Study; "Disp." is the disposition fr
 | A05 | Tick past `breakTime`, Notification type | notification "Time for a break!" with stripped message, start sound unless NONE, `lastCompletedBreakTime = now`, next break now + F, `havingBreak` false | 4.6 | P |
 | A06 | `soundType` NONE in A04 and A05 | no sound effect | 6.9 | P |
 | A07 | Frequency 0 | treated as 1 s | E1 | P |
-| A08 | Postpone length 0 then Snooze | next break due immediately | E2 | P |
+| A08 | Postpone length 0 then Snooze | the window close is applied in the same step, so `endPopupBreak` finds the snoozed time not in the future and schedules a full interval with the count reset (the desktop outcome depended on a 500 ms close racing the 1 s tick) | E2 | A |
 | A09 | Snooze with limit 0 | always allowed | 4.7 | P |
 | A10 | Snooze with limit 2: snooze, snooze, then third strip | Snooze hidden on third strip | 4.7 | P |
 | A11 | Skip then Snooze with limit 1 | Snooze hidden (skip counted) | E5 | P |
@@ -151,5 +151,5 @@ Every row is a test. "Source" points to the Study; "Disp." is the disposition fr
 | G6 | Status text available on all devices, not only macOS | Notification and tile |
 | G7 | Single display by default; extra displays optional | Platform |
 | G8 | No in-app updater | Store distribution |
-| G9 | Defects D1, D2, D3, D4, D5, E15, E18, E22, E23, E27 fixed | Study Chapter 7 |
+| G9 | Defects D1, D2, D3, D4, D5, E15, E18, E22, E23, E27 fixed; also `startedFromTray` is cleared after a notification-mode break (desktop leaves it set, so a later popup break would skip its strip) | Study Chapter 7; found while porting |
 | G10 | Strings mention notification shade and boot instead of tray and login | Platform wording |

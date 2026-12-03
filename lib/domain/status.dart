@@ -1,0 +1,132 @@
+/// What BreakTimer's tray shows, as a pure value (PRD FR-ENG-5, fix E15).
+///
+/// Rendered by the status notification, the Quick Settings tile and Home.
+library;
+
+import 'break_state.dart';
+import 'formatting.dart';
+import 'idle_state.dart';
+import 'settings.dart';
+import 'working_hours.dart';
+
+final class Status {
+  const Status({
+    required this.lines,
+    required this.headline,
+    required this.compactText,
+    required this.breaksEnabled,
+    required this.havingBreak,
+    required this.canStartBreakNow,
+  });
+
+  /// Tray status lines in menu order (Study Table 6.7), only the visible ones.
+  final List<String> lines;
+
+  /// One line for the notification title (FR-NOT-3 priority order).
+  final String headline;
+
+  /// The macOS menu-bar title equivalent, or null when hidden (Study 6.8).
+  final String? compactText;
+
+  final bool breaksEnabled;
+  final bool havingBreak;
+  final bool canStartBreakNow;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Status &&
+      other.headline == headline &&
+      other.compactText == compactText &&
+      other.breaksEnabled == breaksEnabled &&
+      other.havingBreak == havingBreak &&
+      other.canStartBreakNow == canStartBreakNow &&
+      other.lines.join('\n') == lines.join('\n');
+
+  @override
+  int get hashCode => Object.hash(
+    headline,
+    compactText,
+    breaksEnabled,
+    havingBreak,
+    canStartBreakNow,
+    lines.join('\n'),
+  );
+
+  @override
+  String toString() => 'Status($headline, $compactText, $lines)';
+}
+
+/// The desktop `checkIdle` without its side effect on `lockStart`.
+bool _isIdle(
+  BreakState state,
+  Settings settings,
+  DateTime now,
+  IdleState idle,
+) {
+  if (idle == IdleState.locked) {
+    final start = state.lockStart;
+    if (start == null) return false;
+    final reset = settings.idleResetLengthSeconds == 0
+        ? 1
+        : settings.idleResetLengthSeconds;
+    return (now.difference(start).inMilliseconds.abs() / 1000).round() > reset;
+  }
+  return settings.idleResetEnabled && idle == IdleState.idle;
+}
+
+Status computeStatus(
+  BreakState state,
+  Settings settings,
+  DateTime now, {
+  IdleState idle = IdleState.active,
+}) {
+  final inHours = inWorkingHoursAt(now, settings);
+  final enabled = settings.breaksEnabled;
+  final having = state.havingBreak;
+  final breakTime = state.breakTime;
+  final disableEnd = state.disableEndTime;
+
+  final nextBreak = breakTime != null && inHours && enabled && !having
+      ? nextBreakLabel(breakTime.difference(now).inMinutes)
+      : null;
+  final disabledFor = disableEnd != null && !enabled
+      ? 'Disabled for ${disableRemaining(disableEnd.difference(now).inMilliseconds)}'
+      : null;
+  final outside = !inHours ? 'Outside of working hours' : null;
+  final idleLine = _isIdle(state, settings, now, idle) ? 'Idle' : null;
+
+  final lines = [?nextBreak, ?disabledFor, ?outside, ?idleLine];
+
+  final headline =
+      nextBreak ??
+      disabledFor ??
+      outside ??
+      (!enabled ? 'Breaks disabled' : null) ??
+      (having ? 'Break in progress' : null) ??
+      idleLine ??
+      'Breaks enabled';
+
+  String? compact;
+  if (settings.trayTextEnabled && enabled && inHours && !having) {
+    switch (settings.trayTextMode) {
+      case TrayTextMode.timeToNextBreak:
+        if (breakTime != null) {
+          final left = breakTime.difference(now).inSeconds;
+          compact = compactDuration(left < 0 ? 0 : left);
+        }
+      case TrayTextMode.timeSinceLastBreak:
+        compact = compactDuration(
+          now.difference(state.lastCompletedBreakTime).inSeconds,
+        );
+    }
+  }
+
+  return Status(
+    lines: lines,
+    headline: headline,
+    compactText: compact,
+    breaksEnabled: enabled,
+    havingBreak: having,
+    canStartBreakNow: !having,
+  );
+}
