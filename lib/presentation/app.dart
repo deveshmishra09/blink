@@ -22,19 +22,28 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
   @override
   void initState() {
     super.initState();
-    // Permissions are granted in system screens: re-check on resume.
+    // Permissions are granted in system screens: re-check on resume. A
+    // resume can also carry a route (tile long-press, notification action).
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.read(permissionsProvider.notifier).refresh(),
+      onResume: () {
+        ref.read(permissionsProvider.notifier).refresh();
+        _openRequestedRoute();
+      },
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final route = await ref.read(uiBridgeProvider).initialRoute();
-      if (route == 'settings' &&
-          (await ref.read(appInitializedProvider.future))) {
-        await _navigator.currentState?.push(
-          MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-        );
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openRequestedRoute());
+  }
+
+  bool _settingsOpen = false;
+
+  Future<void> _openRequestedRoute() async {
+    final route = await ref.read(uiBridgeProvider).initialRoute();
+    if (route != 'settings' || _settingsOpen) return;
+    if (!await ref.read(appInitializedProvider.future)) return;
+    _settingsOpen = true;
+    await _navigator.currentState?.push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+    _settingsOpen = false;
   }
 
   @override

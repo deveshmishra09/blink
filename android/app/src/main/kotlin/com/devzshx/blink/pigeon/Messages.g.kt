@@ -1617,8 +1617,14 @@ interface SystemApi {
   fun openOverlaySettings()
   fun openBatterySettings()
   fun appInfo(): AppInfo
-  /** "home" or "settings", from the intent that opened the activity. */
+  /** "home" or "settings" from the latest intent, given once; "home" after. */
   fun initialRoute(): String
+  /** Lets the user pick a JSON file; its text, or null when cancelled. */
+  fun openJsonDocument(callback: (Result<String?>) -> Unit)
+  /** Lets the user choose where to save [content]; false when cancelled. */
+  fun saveJsonDocument(fileName: String, content: String, callback: (Result<Boolean>) -> Unit)
+  /** Opens the share sheet for app-private files (logs). */
+  fun shareFiles(paths: List<String>)
 
   companion object {
     /** The codec used by SystemApi. */
@@ -1731,6 +1737,63 @@ interface SystemApi {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
               listOf(api.initialRoute())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.openJsonDocument$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.openJsonDocument{ result: Result<String?> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.saveJsonDocument$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val fileNameArg = args[0] as String
+            val contentArg = args[1] as String
+            api.saveJsonDocument(fileNameArg, contentArg) { result: Result<Boolean> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.shareFiles$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val pathsArg = args[0] as List<String>
+            val wrapped: List<Any?> = try {
+              api.shareFiles(pathsArg)
+              listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

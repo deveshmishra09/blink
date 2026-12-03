@@ -50,17 +50,19 @@ final class SettingsRepository {
     return decode(json);
   }
 
-  /// Decodes either this app's envelope or a desktop `config.json`
-  /// (`settingsVersion` instead of `schemaVersion`; PRD FR-SET-9).
+  /// Decodes this app's envelope, a desktop `config.json` (`settingsVersion`
+  /// instead of `schemaVersion`) or a bare desktop `settings` object, which
+  /// has no version and so runs through every migration (PRD FR-SET-9).
   StoredSettings decode(Map<String, Object?> json) {
-    final version = switch (json['schemaVersion'] ?? json['settingsVersion']) {
-      final int v => v,
-      _ => 0,
-    };
-    final raw = switch (json['settings']) {
-      final Map<String, Object?> s => s,
-      _ => <String, Object?>{},
-    };
+    final versionField = json['schemaVersion'] ?? json['settingsVersion'];
+    final envelope = versionField != null || json.containsKey('settings');
+    final version = versionField is int ? versionField : 0;
+    final raw = envelope
+        ? switch (json['settings']) {
+            final Map<String, Object?> s => s,
+            _ => <String, Object?>{},
+          }
+        : json;
     final migrated = migrateSettings(raw, version, onError: log.error);
     if (migrated.version != version) {
       log.info('Migrations completed. New version: ${migrated.version}');

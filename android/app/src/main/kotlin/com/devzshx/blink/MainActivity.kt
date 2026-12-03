@@ -9,13 +9,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import com.devzshx.blink.pigeon.AppInfo
 import com.devzshx.blink.pigeon.PermissionState
 import com.devzshx.blink.pigeon.SystemApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import java.io.File
 
 /** Settings, onboarding and Home (PRD Table 3.1). Opening it starts breaks. */
 class MainActivity : FlutterActivity() {
@@ -24,12 +27,32 @@ class MainActivity : FlutterActivity() {
 
   private var pendingNotificationResult: ((Result<Boolean>) -> Unit)? = null
 
+  /** Route asked for by the last intent, handed to Dart once. */
+  private var pendingRoute: String? = null
+  private var pendingOpen: ((Result<String?>) -> Unit)? = null
+  private var pendingSave: ((Result<Boolean>) -> Unit)? = null
+  private var pendingSaveContent: String? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     // A launch ends a Quit (FR-BG-18).
     ServiceState(this).quit = false
     if (!BreakService.running) BreakService.start(this)
+    pendingRoute = routeOf(intent)
   }
+
+  /** singleTask: a tile long-press or notification tap while open. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    pendingRoute = routeOf(intent)
+  }
+
+  private fun routeOf(intent: Intent): String =
+    when {
+      intent.action == TileService.ACTION_QS_TILE_PREFERENCES -> "settings"
+      else -> intent.getStringExtra(EXTRA_ROUTE) ?: "home"
+    }
 
   override fun provideFlutterEngine(context: Context): FlutterEngine =
     app.engineGroup.createAndRunDefaultEngine(context)
@@ -60,6 +83,27 @@ class MainActivity : FlutterActivity() {
     val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
     pendingNotificationResult?.invoke(Result.success(granted))
     pendingNotificationResult = null
+  }
+
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    super.onActivityResult(requestCode, resultCode, data)
+    val uri = data?.data.takeIf { resultCode == RESULT_OK }
+    when (requestCode) {
+      REQUEST_OPEN -> {
+        val text = uri?.let { u -> contentResolver.openInputStream(u)?.use { it.readBytes().decodeToString() } }
+        pendingOpen?.invoke(Result.success(text))
+        pendingOpen = null
+      }
+      REQUEST_SAVE -> {
+        val content = pendingSaveContent
+        val saved =
+          uri != null && content != null &&
+            contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray()) } != null
+        pendingSave?.invoke(Result.success(saved))
+        pendingSave = null
+        pendingSaveContent = null
+      }
+    }
   }
 
   private fun notificationsGranted(): Boolean =
@@ -111,11 +155,53 @@ class MainActivity : FlutterActivity() {
       )
     }
 
-    override fun initialRoute(): String = intent.getStringExtra(EXTRA_ROUTE) ?: "home"
+    override fun initialRoute(): String = (pendingRoute ?: "home").also { pendingRoute = null }
+
+    override fun openJsonDocument(callback: (Result<String?>) -> Unit) {
+      pendingOpen?.invoke(Result.success(null))
+      pendingOpen = callback
+      startActivityForResult(
+        Intent(Intent.ACTION_OPEN_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("application/json"),
+        REQUEST_OPEN,
+      )
+    }
+
+    override fun saveJsonDocument(
+      fileName: String,
+      content: String,
+      callback: (Result<Boolean>) -> Unit,
+    ) {
+      pendingSave?.invoke(Result.success(false))
+      pendingSave = callback
+      pendingSaveContent = content
+      startActivityForResult(
+        Intent(Intent.ACTION_CREATE_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("application/json")
+          .putExtra(Intent.EXTRA_TITLE, fileName),
+        REQUEST_SAVE,
+      )
+    }
+
+    override fun shareFiles(paths: List<String>) {
+      val authority = "$packageName.files"
+      val uris =
+        ArrayList(paths.map { FileProvider.getUriForFile(this@MainActivity, authority, File(it)) })
+      val send =
+        Intent(Intent.ACTION_SEND_MULTIPLE)
+          .setType("text/plain")
+          .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      startActivity(Intent.createChooser(send, "Share logs"))
+    }
   }
 
   companion object {
     const val EXTRA_ROUTE = "route"
     private const val REQUEST_NOTIFICATIONS = 1
+    private const val REQUEST_OPEN = 2
+    private const val REQUEST_SAVE = 3
   }
 }

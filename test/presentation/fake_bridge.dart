@@ -121,6 +121,26 @@ final class FakeBridge implements UiBridge {
 
   @override
   Future<String> initialRoute() async => route;
+
+  /// What the next import or export does: true succeeds, false cancels,
+  /// null throws.
+  bool? fileResult = true;
+
+  @override
+  Future<bool> importSettings() async {
+    calls.add('import');
+    if (fileResult == null) throw const FormatException('bad file');
+    return fileResult!;
+  }
+
+  @override
+  Future<bool> exportSettings() async {
+    calls.add('export');
+    return fileResult ?? false;
+  }
+
+  @override
+  Future<void> shareLogs() async => calls.add('shareLogs');
 }
 
 /// Pumps [child] (or the whole app) with [bridge].
@@ -132,7 +152,8 @@ Future<void> pumpWith(
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
-  addTearDown(bridge.close);
+  // Not awaited: a still-mounted listener would keep close() pending.
+  addTearDown(() => unawaited(bridge.close()));
   await tester.pumpWidget(
     ProviderScope(
       overrides: [uiBridgeProvider.overrideWithValue(bridge)],

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_label">Breaks</string>
+    <string name="shortcut_start_short">Start break</string>
+    <string name="shortcut_start_long">Start break now</string>
+    <string name="shortcut_disable_hour_short">Disable 1 hour</string>
+    <string name="shortcut_disable_hour_long">Disable for 1 hour</string>
+    <string name="shortcut_rest_of_day_short">Rest of day</string>
+    <string name="shortcut_rest_of_day_long">Disable for rest of day</string>
+    <string name="shortcut_enable_short">Enable</string>
+    <string name="shortcut_enable_long">Enable breaks</string>
+</resources>

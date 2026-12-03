@@ -6,9 +6,29 @@ import '../providers.dart';
 const String sourceUrl = 'https://github.com/deveshmishra09/blink';
 const String upstreamUrl = 'https://github.com/tom-james-watson/breaktimer-app';
 
-/// About (PRD FR-UI-13). Share logs and import or export arrive in M6.
+/// About (PRD FR-UI-13), with Share logs and import or export (FR-SET-9).
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
+
+  /// Runs [action] and reports its message, or [failure] if it throws.
+  static Future<void> _run(
+    BuildContext context,
+    Future<String?> Function() action, {
+    required String failure,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    String? message;
+    try {
+      message = await action();
+    } on Exception catch (e) {
+      message = '$failure: $e';
+    }
+    if (message != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,6 +61,31 @@ class AboutScreen extends ConsumerWidget {
             'License 1.1.',
           ),
           const SizedBox(height: 24),
+          OutlinedButton(
+            onPressed: () => _run(context, () async {
+              final done = await ref.read(uiBridgeProvider).importSettings();
+              if (done) ref.invalidate(savedSettingsProvider);
+              return done ? 'Settings imported' : null;
+            }, failure: 'Could not import that file'),
+            child: const Text('Import settings'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => _run(
+              context,
+              () async => await ref.read(uiBridgeProvider).exportSettings()
+                  ? 'Settings exported'
+                  : null,
+              failure: 'Could not export settings',
+            ),
+            child: const Text('Export settings'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: ref.read(uiBridgeProvider).shareLogs,
+            child: const Text('Share logs'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () => showLicensePage(
               context: context,

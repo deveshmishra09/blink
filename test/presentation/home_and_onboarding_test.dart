@@ -103,4 +103,26 @@ void main() {
     expect(find.text('Break in progress'), findsOneWidget);
     expect(find.text('Start break now'), findsNothing);
   });
+
+  testWidgets('FR-SET-9 About imports, exports and shares logs', (
+    tester,
+  ) async {
+    final bridge = FakeBridge();
+    await pumpWith(tester, bridge);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings imported'), findsOneWidget);
+    await tester.tap(find.text('Export settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share logs'));
+    bridge.fileResult = null;
+    await tester.tap(find.text('Import settings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not import that file'), findsOneWidget);
+    expect(bridge.calls, ['import', 'export', 'shareLogs', 'import']);
+  });
 }

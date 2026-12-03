@@ -173,6 +173,7 @@ class BreakService : Service() {
     override fun updateStatus(status: StatusMessage) {
       notifier.postStatus(status)
       app.hub.broadcastStatus(status)
+      Controls.refreshTile(this@BreakService)
     }
 
     override fun setAutoLaunch(enabled: Boolean) {

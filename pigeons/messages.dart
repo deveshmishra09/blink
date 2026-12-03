@@ -284,8 +284,19 @@ abstract class SystemApi {
 
   AppInfo appInfo();
 
-  /// "home" or "settings", from the intent that opened the activity.
+  /// "home" or "settings" from the latest intent, given once; "home" after.
   String initialRoute();
+
+  /// Lets the user pick a JSON file; its text, or null when cancelled.
+  @asyncCallback
+  String? openJsonDocument();
+
+  /// Lets the user choose where to save [content]; false when cancelled.
+  @asyncCallback
+  bool saveJsonDocument(String fileName, String content);
+
+  /// Opens the share sheet for app-private files (logs).
+  void shareFiles(List<String> paths);
 }
 
 // ---- Overlay engine to its window (OverlayController) ------------------

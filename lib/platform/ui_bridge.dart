@@ -44,6 +44,14 @@ abstract interface class UiBridge {
   Future<void> openBatterySettings();
   Future<AppVersion> appInfo();
   Future<String> initialRoute();
+
+  /// Picks a JSON file and imports it (FR-SET-9); false when cancelled.
+  Future<bool> importSettings();
+
+  /// Saves the settings envelope to a file; false when cancelled.
+  Future<bool> exportSettings();
+
+  Future<void> shareLogs();
 }
 
 /// The bridge over the Kotlin hub, for MainActivity's engine.
@@ -158,4 +166,22 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
 
   @override
   Future<String> initialRoute() => _system.initialRoute();
+
+  @override
+  Future<bool> importSettings() async {
+    final text = await _system.openJsonDocument();
+    if (text == null) return false;
+    await _engine.importSettingsJson(text);
+    return true;
+  }
+
+  @override
+  Future<bool> exportSettings() async => _system.saveJsonDocument(
+    'blink-settings.json',
+    await _engine.exportSettingsJson(),
+  );
+
+  @override
+  Future<void> shareLogs() async =>
+      _system.shareFiles(await _engine.logFiles());
 }

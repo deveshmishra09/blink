@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRD FR-UI-12: handled by ControlActivity. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="start_break_now"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_start_short"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="com.devzshx.blink.action.START_BREAK_NOW"
+            android:targetPackage="com.devzshx.blink"
+            android:targetClass="com.devzshx.blink.ControlActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="disable_hour"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_disable_hour_short"
+        android:shortcutLongLabel="@string/shortcut_disable_hour_long">
+        <intent
+            android:action="com.devzshx.blink.action.DISABLE"
+            android:targetPackage="com.devzshx.blink"
+            android:targetClass="com.devzshx.blink.ControlActivity">
+            <extra android:name="minutes" android:value="60" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="rest_of_day"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_rest_of_day_short"
+        android:shortcutLongLabel="@string/shortcut_rest_of_day_long">
+        <intent
+            android:action="com.devzshx.blink.action.REST_OF_DAY"
+            android:targetPackage="com.devzshx.blink"
+            android:targetClass="com.devzshx.blink.ControlActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="enable"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_enable_short"
+        android:shortcutLongLabel="@string/shortcut_enable_long">
+        <intent
+            android:action="com.devzshx.blink.action.ENABLE"
+            android:targetPackage="com.devzshx.blink"
+            android:targetClass="com.devzshx.blink.ControlActivity" />
+    </shortcut>
+</shortcuts>
