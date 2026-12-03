@@ -1,0 +1,84 @@
+flowchart TB
+    ROOT["Renderer Layer<br/>main.tsx routes on ?page="]
+
+    SET["settings.tsx<br/>draft and dirty state"]
+    SND["sounds.tsx<br/>Howler"]
+    BRK["break.tsx<br/>phase controller"]
+
+    H1["SettingsHeader<br/>Save when dirty, 4 tabs"]
+    T1["General tab"]
+    T2["Working Hours tab"]
+    T3["Customization tab"]
+    T4["System tab<br/>hidden under Snap"]
+    WM["WelcomeModal<br/>first run"]
+
+    C1["BreaksCard"]
+    C2["SmartBreaksCard"]
+    C3["SnoozeCard"]
+    C4["SkipCard"]
+    C5["AdvancedCard"]
+    C6["WorkingHoursSettings<br/>DaySettings x7<br/>TimeRange, copy popover"]
+    C7["ThemeCard"]
+    C8["AudioCard<br/>SoundSelect preview"]
+    C9["BackdropCard"]
+    C10["StartupCard"]
+    C11["TrayCard<br/>macOS only"]
+    TI["TimeInput<br/>hh mm ss segments"]
+
+    N1["BreakNotification<br/>grace 60 s then<br/>countdown 60 s"]
+    N2["BreakProgress<br/>50 ms tick, bar, mm:ss"]
+    N3["backdrop motion.div<br/>darker colour x 0.3"]
+    N4["isPrimaryBreakWindow<br/>windowId 0"]
+
+    S1["onPlayStartSound"]
+    S2["onPlayEndSound"]
+    WAV["10 wav files<br/>type_start and type_end"]
+
+    ROOT --> SET
+    ROOT --> SND
+    ROOT --> BRK
+
+    SET --> H1
+    SET --> T1
+    SET --> T2
+    SET --> T3
+    SET --> T4
+    SET --> WM
+    T1 --> C1
+    T1 --> C2
+    T1 --> C3
+    T1 --> C4
+    T1 --> C5
+    T2 --> C6
+    T3 --> C7
+    T3 --> C8
+    T3 --> C9
+    T4 --> C10
+    T4 --> C11
+    C1 --> TI
+    C2 --> TI
+    C3 --> TI
+    C6 --> TI
+
+    BRK --> N1
+    BRK --> N2
+    BRK --> N3
+    BRK --> N4
+
+    SND --> S1
+    SND --> S2
+    S1 --> WAV
+    S2 --> WAV
+
+    N1 -.->|countdown over, primary only| N4
+    N2 -.->|end sound primary only| N4
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+
+    class ROOT root
+    class SET,SND,BRK grp
+    class H1,T1,T2,T3,T4,WM,C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,C11,TI,N1,N2,N3,N4,S1,S2 leaf
+    class WAV out

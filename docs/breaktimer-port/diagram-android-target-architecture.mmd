@@ -1,0 +1,73 @@
+flowchart TB
+    ROOT["Blink for Android<br/>Flutter port of BreakTimer (target)"]
+
+    subgraph SVC["BreakService process role (replaces Electron main process)"]
+        FGS["BreakService.kt<br/>foreground service,<br/>type specialUse, START_STICKY"]
+        HEAD["Headless FlutterEngine<br/>entrypoint engineMain"]
+        ENG["domain/break_engine.dart<br/>pure reducer, port of breaks.ts"]
+        WHS["domain/working_hours.dart<br/>port of checkInWorkingHoursAt"]
+        DRV["application/engine_driver.dart<br/>1 s ticker while interactive,<br/>event ingestion"]
+        REPO["data/settings_repository.dart<br/>single writer, migrations"]
+        SNAP["data/runtime_snapshot.dart<br/>survives process restart"]
+    end
+
+    subgraph HUB["Native message hub (replaces ipcMain and sendIpc)"]
+        PIG["Pigeon typed APIs<br/>EngineApi, UiEventsApi"]
+        REL["EngineHub.kt<br/>routes commands to engine,<br/>broadcasts events to all engines"]
+    end
+
+    subgraph PLAT["Platform adapters (Kotlin)"]
+        SCR["ScreenStateMonitor<br/>SCREEN_ON, SCREEN_OFF,<br/>USER_PRESENT, keyguard"]
+        NOTI["StatusNotification<br/>replaces tray menu and title"]
+        BRN["BreakNotifier<br/>notification mode, idle notice"]
+        OVL["OverlayController<br/>TYPE_APPLICATION_OVERLAY<br/>strip and break windows"]
+        SND["SoundPlayer<br/>SoundPool, 10 wav assets"]
+        BOOT["BootReceiver<br/>BOOT_COMPLETED,<br/>MY_PACKAGE_REPLACED"]
+        TILE["BreaksTileService<br/>Quick Settings toggle"]
+        SHC["App shortcuts<br/>start, disable, enable"]
+        WD["Watchdog<br/>WorkManager periodic 15 min"]
+    end
+
+    subgraph UI["Flutter UI engines (replace renderer windows)"]
+        ACT["MainActivity engine<br/>settings, welcome, permissions"]
+        OVE["Overlay engine<br/>entrypoint overlayMain<br/>strip, break, backdrop"]
+    end
+
+    STORE[("files/settings.json<br/>files/runtime.json")]
+
+    ROOT --> SVC
+    ROOT --> UI
+
+    FGS --> HEAD --> DRV --> ENG
+    ENG --> WHS
+    DRV --> REPO
+    DRV --> SNAP
+    REPO <--> STORE
+    SNAP <--> STORE
+
+    DRV <-.-> PIG
+    PIG <-.-> REL
+    REL <-.-> ACT
+    REL <-.-> OVE
+
+    SCR -.->|screen events| DRV
+    DRV -.->|status text and actions| NOTI
+    DRV -.->|notification break| BRN
+    DRV -.->|show, resize, close| OVL
+    OVL --> OVE
+    DRV -.->|start and end sound| SND
+    BOOT -.->|startForegroundService| FGS
+    WD -.->|restart if dead| FGS
+    TILE -.->|enable or disable| REL
+    SHC -.->|intent actions| REL
+    NOTI -.->|action intents| REL
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+
+    class ROOT root
+    class FGS,HEAD,PIG,REL grp
+    class ENG,WHS,DRV,REPO,SNAP,SCR,NOTI,BRN,OVL,SND,BOOT,TILE,SHC,WD,ACT,OVE leaf
+    class STORE out

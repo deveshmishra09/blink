@@ -1,0 +1,94 @@
+flowchart TB
+    ROOT["Main Process Layer"]
+
+    IDX["index.ts"]
+    BRK["breaks.ts"]
+    STO["store.ts"]
+    TRY["tray.ts"]
+    WIN["windows.ts"]
+    IPC["ipc.ts"]
+
+    I1["requestSingleInstanceLock"]
+    I2["second-instance and<br/>activate: open settings"]
+    I3["ready: dock hide,<br/>AppUserModelId"]
+    I4["first run: autoLaunch on,<br/>open settings"]
+    I5["initBreaks, initTray,<br/>createSoundsWindow"]
+    I6["checkForUpdates<br/>(production only)"]
+
+    B1["module state:<br/>breakTime, havingBreak,<br/>postponedCount, idleStart,<br/>lockStart, lastTick,<br/>startedFromTray,<br/>lastCompletedBreakTime,<br/>currentBreakStartTime"]
+    B2["tick every 1000 ms"]
+    B3["scheduleNextBreak"]
+    B4["doBreak"]
+    B5["postponeBreak<br/>snoozed or skipped"]
+    B6["endPopupBreak"]
+    B7["checkIdle and<br/>checkInWorkingHoursAt"]
+    B8["completeBreakTracking<br/>50 percent rule"]
+
+    S1["getSettings:<br/>migrate then merge defaults"]
+    S2["setSettings:<br/>autoLaunch diff, enable reset,<br/>initBreaks"]
+    S3["appInitialized"]
+    S4["disableEndTime"]
+
+    T1["buildTray: menu<br/>and macOS title"]
+    T2["initTray: 5 s interval"]
+    T3["checkDisableTimeout"]
+
+    W1["createSettingsWindow<br/>580 x 625"]
+    W2["createSoundsWindow<br/>hidden"]
+    W3["createBreakWindows<br/>per display"]
+    W4["closeBreakWindows"]
+
+    P1["ipcMain.handle<br/>15 channels"]
+    P2["sendIpc to all windows"]
+
+    ROOT --> IDX
+    ROOT --> BRK
+    ROOT --> STO
+    ROOT --> TRY
+    ROOT --> WIN
+    ROOT --> IPC
+
+    IDX --> I1 --> I2
+    IDX --> I3 --> I4 --> I5 --> I6
+
+    BRK --> B1
+    BRK --> B2
+    B2 --> B7
+    B2 --> B3
+    B2 --> B4
+    BRK --> B5
+    BRK --> B6
+    BRK --> B8
+
+    STO --> S1
+    STO --> S2
+    STO --> S3
+    STO --> S4
+
+    TRY --> T1
+    TRY --> T2 --> T3
+
+    WIN --> W1
+    WIN --> W2
+    WIN --> W3
+    WIN --> W4
+
+    IPC --> P1
+    IPC --> P2
+
+    B4 -.->|popup| W3
+    W3 -.->|window closed| B6
+    S2 -.->|restart scheduler| B3
+    T3 -.->|re-enable| S2
+    B3 -.->|refresh| T1
+    P1 -.->|BREAK_POSTPONE| B5
+    B4 -.->|SOUND_START_PLAY| P2
+    W4 -.->|close first window| W3
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+
+    class ROOT root
+    class IDX,BRK,STO,TRY,WIN,IPC grp
+    class I1,I2,I3,I4,I5,I6,B1,B2,B3,B4,B5,B6,B7,B8,S1,S2,S3,S4,T1,T2,T3,W1,W2,W3,W4,P1,P2 leaf

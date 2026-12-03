@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor OS as OS login
+    participant App as index.ts
+    participant Store as store.ts
+    participant AL as auto-launch.ts
+    participant Breaks as breaks.ts
+    participant Tray as tray.ts
+    participant Win as windows.ts
+    participant Upd as electron-updater
+
+    OS->>App: launch (login item, Snap autostart or user)
+    App->>App: requestSingleInstanceLock
+    alt lock not obtained
+        App->>App: app.exit, the running instance gets second-instance
+        Note over App,Win: running instance opens or shows the Settings window
+    end
+    App->>App: ready, setAppUserModelId on Windows, dock.hide on macOS
+    App->>Store: getAppInitialized
+    alt first run
+        App->>AL: setAutoLauch(true) (not in development)
+        App->>Win: createSettingsWindow, WelcomeModal shows
+        Note over Win,Store: APP_INITIALIZED_SET only when user presses Understood
+    end
+    App->>Breaks: initBreaks
+    Breaks->>Store: getSettings (runs pending migrations)
+    Breaks->>Breaks: scheduleNextBreak if breaksEnabled
+    Breaks->>Breaks: setInterval(tick, 1000)
+    App->>Tray: initTray, buildTray, setInterval 5000 ms
+    App->>Win: createSoundsWindow (hidden, page=sounds)
+    alt production build
+        App->>Upd: macOS and Linux checkForUpdatesAndNotify
+        App->>Upd: Windows checkForUpdates, notification links to installer
+    end
+
+    loop every 1 s, forever
+        Breaks->>Breaks: tick
+    end
+    loop every 5 s, forever
+        Tray->>Tray: checkDisableTimeout, rebuild menu when text changes
+    end
+
+    Note over App: window-all-closed is ignored, the app lives in the tray
+    Note over App,Tray: only Quit in the tray menu calls app.exit(0)

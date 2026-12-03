@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant OS as Android system
+    participant Boot as BootReceiver
+    participant Svc as BreakService (FGS)
+    participant Eng as Engine isolate
+    participant Scr as ScreenStateMonitor
+    participant Ovl as OverlayController
+    participant Ui as MainActivity
+
+    alt device boot or app update
+        OS->>Boot: BOOT_COMPLETED or MY_PACKAGE_REPLACED
+        Boot->>Boot: read autoLaunch from settings.json
+        Boot->>Svc: startForegroundService (exempt from background start limits)
+    else user opens the app
+        User->>Ui: launcher tap
+        Ui->>Svc: startForegroundService (app is foreground)
+    end
+
+    Svc->>OS: startForeground(id, status notification, FOREGROUND_SERVICE_TYPE_SPECIAL_USE) within 5 s
+    Svc->>Eng: start headless engine, entrypoint engineMain
+    Eng->>Eng: load settings.json, run migrations
+    Eng->>Eng: restore runtime.json if same boot session, else fresh state
+    Eng->>Eng: initBreaks: schedule if breaksEnabled
+    Svc->>Scr: register SCREEN_ON, SCREEN_OFF, USER_PRESENT receivers
+
+    loop while screen interactive (CPU awake anyway)
+        Eng->>Eng: tick every 1 s (identical algorithm to breaks.ts)
+        Eng->>Svc: status notification text when the minute changes
+    end
+
+    Scr->>Eng: SCREEN_OFF, stop ticker, persist runtime.json
+    Note over OS,Eng: Doze may freeze the process, no wake locks, no exact alarms
+    Scr->>Eng: SCREEN_ON or USER_PRESENT, tick immediately
+    Note over Eng: gap from lastTick drives the same suspension and idle reset branches as desktop sleep
+
+    Eng->>Ovl: break due, show strip overlay
+    Ovl-->>User: overlay above apps (needs SYSTEM_ALERT_WINDOW)
+
+    alt OS or OEM kills the process
+        OS->>Svc: process death
+        OS->>Svc: START_STICKY restart, or Watchdog worker restarts it
+        Svc->>Eng: restore runtime.json, the gap logic reconciles missed time
+    end
+
+    alt user swipes the status notification away (Android 14 and later)
+        Svc->>OS: re-post the notification on the next status update
+    end
+
+    User->>Ui: Quit (settings screen)
+    Ui->>Svc: stopForeground and stopSelf, persist state
+    Note over Svc: Quit is honoured until the next launch or boot, like desktop Quit

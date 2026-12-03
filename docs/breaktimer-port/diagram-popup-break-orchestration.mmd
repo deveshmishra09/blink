@@ -1,0 +1,65 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant Breaks as breaks.ts
+    participant Win as windows.ts
+    participant IPC as ipc.ts
+    participant W0 as Break window 0 (primary)
+    participant W1 as Break window 1..N
+    participant Snd as Sounds window
+
+    Breaks->>Breaks: doBreak, havingBreak = true
+    opt immediatelyStartBreaks or startedFromTray
+        Breaks->>Breaks: startBreakTracking (currentBreakStartTime = now)
+    end
+    Breaks->>Win: createBreakWindows
+    Win->>W0: frameless, transparent, always on top,<br/>focusable false, 450 to 570 x 80 px, top + 50 px
+    Win->>W1: same, one per display
+    Win-->>User: showInactive (no focus steal)
+
+    Note over W0,W1: each window waits 1000 ms, then reads ALLOW_POSTPONE_GET,<br/>SETTINGS_GET, TIME_SINCE_LAST_BREAK_GET, WAS_STARTED_FROM_TRAY_GET
+
+    alt countdown phase (normal scheduled break)
+        W0-->>User: "Start your break when ready..." for 60 s
+        W0-->>User: "Break starting in Ns..." for next 60 s
+        alt user presses Snooze or Skip (any window)
+            User->>W1: Snooze
+            W1->>IPC: BREAK_POSTPONE("snoozed" or "skipped")
+            IPC->>Breaks: postponeBreak, postponedCount + 1, new breakTime
+            W1->>W1: closing, window.close after 500 ms
+            W1-->>Win: closed event
+            Win->>W0: close every other break window
+            Win->>Breaks: endPopupBreak keeps the future breakTime
+        else Start pressed (any window) or countdown over (primary only)
+            W0->>IPC: BREAK_START
+            IPC->>Breaks: startBreakTracking
+            IPC-->>W0: BREAK_START(breakEndTime = now + length)
+            IPC-->>W1: BREAK_START(breakEndTime)
+            W0->>IPC: BREAK_WINDOW_RESIZE
+            W1->>IPC: BREAK_WINDOW_RESIZE
+            IPC->>Win: full display bounds if showBackdrop, else 500 x 300 centred
+        end
+    else immediate (immediatelyStartBreaks or tray)
+        Note over W0,W1: no strip, each window computes its own end from BREAK_LENGTH_GET
+    end
+
+    W0->>IPC: SOUND_START_PLAY(type, volume) (primary, once)
+    IPC-->>Snd: SOUND_START_PLAY, Howler plays type_start.wav
+    loop every 50 ms until end time
+        W0-->>User: title, message, mm:ss, progress bar
+    end
+
+    alt end time reached
+        W0->>IPC: BREAK_TRACKING_COMPLETE(ms since mount)
+        IPC->>Breaks: completeBreakTracking, completed if >= 50 percent
+    else User presses Cancel Break (under 50 percent) or End Break
+        User->>W1: End
+    end
+    W0->>IPC: SOUND_END_PLAY (primary only)
+    IPC-->>Snd: type_end.wav
+    W0->>IPC: BREAK_END
+    IPC-->>W0: BREAK_END
+    IPC-->>W1: BREAK_END
+    Note over W0,W1: fade out 0.5 s, window.close after 500 ms
+    W0-->>Win: closed event, close the rest, macOS app.hide
+    Win->>Breaks: endPopupBreak, tracking check, havingBreak = false,<br/>if breakTime is past: postponedCount = 0 and schedule frequency

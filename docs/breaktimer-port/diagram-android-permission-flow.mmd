@@ -1,0 +1,49 @@
+flowchart TB
+    START(["First launch<br/>(appInitialized false)"])
+
+    WEL["Welcome screen<br/>Blink runs in the background"]
+    P1{"API 33 or later?"}
+    P1A["Request POST_NOTIFICATIONS<br/>runtime dialog"]
+    P1R{"granted?"}
+    P1W["Warn: status line and<br/>notification-mode breaks hidden<br/>link to app notification settings"]
+
+    P2{"notificationType<br/>is POPUP?"}
+    P2A["Explain overlay, then open<br/>ACTION_MANAGE_OVERLAY_PERMISSION<br/>(API 30 and later: list screen,<br/>not a deep link)"]
+    P2R{"Settings.canDrawOverlays<br/>on resume?"}
+    P2F["Fallback: heads-up notification<br/>with Start, Snooze, Skip actions<br/>banner in Settings until granted"]
+
+    P3["Battery: show guidance, open<br/>ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS<br/>plus OEM auto-start notes"]
+    P3R{"isIgnoringBatteryOptimizations?"}
+    P3W["Non-blocking warning in System tab"]
+
+    FGS["startForegroundService<br/>FOREGROUND_SERVICE and<br/>FOREGROUND_SERVICE_SPECIAL_USE (normal permissions)"]
+    DONE(["appInitialized = true<br/>Settings screen"])
+
+    RE(["Every resume of MainActivity"])
+    RECHK["Re-check all three states,<br/>update banners, never nag with dialogs"]
+
+    START --> WEL --> P1
+    P1 -->|yes| P1A --> P1R
+    P1 -->|no| P2
+    P1R -->|yes| P2
+    P1R -->|no| P1W --> P2
+    P2 -->|yes| P2A --> P2R
+    P2 -->|no| P3
+    P2R -->|yes| P3
+    P2R -->|no| P2F --> P3
+    P3 --> P3R
+    P3R -->|yes| FGS
+    P3R -->|no| P3W --> FGS
+    FGS --> DONE
+
+    RE --> RECHK
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+
+    class START,DONE,RE root
+    class P1,P1R,P2,P2R,P3R grp
+    class WEL,P1A,P1W,P2A,P2F,P3,P3W,RECHK leaf
+    class FGS out

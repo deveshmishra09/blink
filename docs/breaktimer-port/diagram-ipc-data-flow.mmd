@@ -1,0 +1,93 @@
+flowchart LR
+    subgraph R["Renderer (window.ipcRenderer via preload)"]
+        RS["Settings window"]
+        RB["Break windows"]
+        RN["Sounds window"]
+    end
+
+    subgraph INV["invoke channels (renderer to main, awaited)"]
+        C1["SETTINGS_GET"]
+        C2["SETTINGS_SET"]
+        C3["APP_INITIALIZED_GET"]
+        C4["APP_INITIALIZED_SET"]
+        C5["ALLOW_POSTPONE_GET"]
+        C6["BREAK_LENGTH_GET"]
+        C7["TIME_SINCE_LAST_BREAK_GET"]
+        C8["WAS_STARTED_FROM_TRAY_GET"]
+        C9["BREAK_POSTPONE(action)"]
+        C10["BREAK_START"]
+        C11["BREAK_END"]
+        C12["BREAK_WINDOW_RESIZE"]
+        C13["BREAK_TRACKING_COMPLETE(ms)"]
+        C14["SOUND_START_PLAY(type, vol)"]
+        C15["SOUND_END_PLAY(type, vol)"]
+    end
+
+    subgraph BC["broadcast channels (main to every window)"]
+        E1["BREAK_START(endTime)"]
+        E2["BREAK_END"]
+        E3["SOUND_START_PLAY"]
+        E4["SOUND_END_PLAY"]
+    end
+
+    subgraph M["Main process"]
+        MS["store.ts"]
+        MB["breaks.ts"]
+        MW["windows.ts"]
+    end
+
+    DISK[("config.json<br/>settings, appInitialized,<br/>settingsVersion, disableEndTime")]
+
+    RS --> C1
+    RS --> C2
+    RS --> C3
+    RS --> C4
+    RS --> C14
+    RB --> C1
+    RB --> C5
+    RB --> C6
+    RB --> C7
+    RB --> C8
+    RB --> C9
+    RB --> C10
+    RB --> C11
+    RB --> C12
+    RB --> C13
+    RB --> C14
+    RB --> C15
+
+    C1 --> MS
+    C2 --> MS
+    C3 --> MS
+    C4 --> MS
+    C5 --> MB
+    C6 --> MS
+    C7 --> MB
+    C8 --> MB
+    C9 --> MB
+    C10 --> MB
+    C13 --> MB
+    C12 --> MW
+
+    C10 --> E1
+    C11 --> E2
+    C14 --> E3
+    C15 --> E4
+    MB -->|notification mode| E3
+
+    E1 --> RB
+    E2 --> RB
+    E3 --> RN
+    E4 --> RN
+
+    MS <--> DISK
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+
+    class RS,RB,RN grp
+    class C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,C11,C12,C13,C14,C15 leaf
+    class E1,E2,E3,E4 out
+    class MS,MB,MW root

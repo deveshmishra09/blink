@@ -1,0 +1,99 @@
+classDiagram
+    direction LR
+
+    class ElectronStore {
+        <<config.json in userData>>
+        +Settings settings
+        +boolean appInitialized = false
+        +number settingsVersion = 0
+        +number|null disableEndTime = null
+    }
+
+    class Settings {
+        +boolean autoLaunch = true
+        +boolean breaksEnabled = true
+        +boolean trayTextEnabled = true
+        +TrayTextMode trayTextMode = TIME_TO_NEXT_BREAK
+        +NotificationType notificationType = POPUP
+        +number breakFrequencySeconds = 1680
+        +number breakLengthSeconds = 120
+        +number postponeLengthSeconds = 180
+        +number postponeLimit = 0
+        +boolean workingHoursEnabled = true
+        +WorkingHours workingHoursMonday .. Sunday
+        +boolean idleResetEnabled = true
+        +number idleResetLengthSeconds = 300
+        +boolean idleResetNotification = false
+        +SoundType soundType = GONG
+        +number breakSoundVolume = 1
+        +string breakTitle
+        +string breakMessage
+        +string backgroundColor = #16a085
+        +string textColor = #ffffff
+        +boolean showBackdrop = true
+        +number backdropOpacity = 0.7
+        +boolean endBreakEnabled = true
+        +boolean skipBreakEnabled = false
+        +boolean postponeBreakEnabled = true
+        +boolean immediatelyStartBreaks = false
+    }
+
+    class WorkingHours {
+        +boolean enabled
+        +WorkingHoursRange[] ranges
+    }
+
+    class WorkingHoursRange {
+        +number fromMinutes = 540
+        +number toMinutes = 1080
+    }
+
+    class NotificationType {
+        <<enumeration>>
+        NOTIFICATION
+        POPUP
+    }
+
+    class SoundType {
+        <<enumeration>>
+        NONE
+        GONG
+        BLIP
+        BLOOP
+        PING
+        SCIFI
+    }
+
+    class TrayTextMode {
+        <<enumeration>>
+        TIME_TO_NEXT_BREAK
+        TIME_SINCE_LAST_BREAK
+    }
+
+    class RuntimeState {
+        <<in memory only, breaks.ts>>
+        +Moment|null breakTime
+        +boolean havingBreak
+        +number postponedCount
+        +Date|null idleStart
+        +Date|null lockStart
+        +Date|null lastTick
+        +boolean startedFromTray
+        +Date lastCompletedBreakTime = process start
+        +Date|null currentBreakStartTime
+    }
+
+    class Migrations {
+        <<store.ts>>
+        v1 boolean day flags to WorkingHours ranges
+        v2 Date fields to seconds fields
+    }
+
+    ElectronStore *-- Settings
+    Settings *-- "7" WorkingHours
+    WorkingHours *-- "1..*" WorkingHoursRange
+    Settings --> NotificationType
+    Settings --> SoundType
+    Settings --> TrayTextMode
+    Migrations ..> ElectronStore : rewrites settings, bumps settingsVersion
+    RuntimeState ..> Settings : read on every tick

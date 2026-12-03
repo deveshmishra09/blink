@@ -1,0 +1,73 @@
+flowchart TB
+    ROOT["BreakTimer 2.1.0<br/>Electron desktop app"]
+
+    subgraph MAIN["Main process (Node.js, Webpack bundle main.prod.js)"]
+        IDX["index.ts<br/>boot, single instance,<br/>updater, lifecycle"]
+        BRK["lib/breaks.ts<br/>scheduler state machine<br/>1 s tick"]
+        STO["lib/store.ts<br/>electron-store,<br/>migrations"]
+        TRY["lib/tray.ts<br/>tray menu, disable timers<br/>5 s refresh"]
+        WIN["lib/windows.ts<br/>settings, sounds,<br/>break windows"]
+        IPC["lib/ipc.ts<br/>ipcMain.handle x15<br/>sendIpc broadcast"]
+        NTF["lib/notifications.ts<br/>native Notification"]
+        AUL["lib/auto-launch.ts<br/>login item"]
+    end
+
+    PRE["preload.js<br/>contextBridge:<br/>ipcRenderer, processEnv,<br/>processPlatform"]
+
+    subgraph REND["Renderer processes (React 19, Vite bundle, ?page=)"]
+        SET["page=settings<br/>Settings window"]
+        SND["page=sounds<br/>hidden Howler player"]
+        BWN["page=break&windowId=N<br/>one per display"]
+    end
+
+    subgraph OS["Operating system"]
+        PM["powerMonitor<br/>getSystemIdleState"]
+        SCR["screen<br/>displays"]
+        TRAYOS["system tray /<br/>menu bar"]
+        NOTOS["notification centre"]
+        LOGIN["login items /<br/>autostart"]
+        DISK["userData config.json"]
+    end
+
+    ROOT --> MAIN
+    ROOT --> REND
+
+    IDX --> BRK
+    IDX --> TRY
+    IDX --> WIN
+    IDX --> AUL
+    BRK --> WIN
+    BRK --> TRY
+    BRK --> NTF
+    BRK --> IPC
+    STO --> BRK
+    STO --> AUL
+    TRY --> BRK
+    TRY --> STO
+    TRY --> WIN
+    WIN --> BRK
+    IPC --> BRK
+    IPC --> STO
+
+    IPC <-.->|invoke and send| PRE
+    PRE <-.-> SET
+    PRE <-.-> SND
+    PRE <-.-> BWN
+
+    BRK -.->|idle state| PM
+    WIN -.->|bounds| SCR
+    TRY -.-> TRAYOS
+    NTF -.-> NOTOS
+    AUL -.-> LOGIN
+    STO -.-> DISK
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+    classDef user fill:#ffffff,stroke:#15140f,color:#15140f,stroke-dasharray: 4 3
+
+    class ROOT root
+    class PRE grp
+    class IDX,BRK,STO,TRY,WIN,IPC,NTF,AUL,SET,SND,BWN leaf
+    class PM,SCR,TRAYOS,NOTOS,LOGIN,DISK user

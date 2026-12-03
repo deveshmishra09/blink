@@ -1,0 +1,66 @@
+flowchart TB
+    ROOT["Tray icon<br/>macOS template icon plus optional title<br/>Windows: left click pops the menu"]
+
+    TITLE["macOS title (monospaced digits)<br/>hidden if text off, breaks off,<br/>outside hours or having break<br/>formats: under 1m, 25m, 1h, 1h5m"]
+
+    L1["Next break in N minutes<br/>visible: breakTime set, in hours,<br/>enabled, not having break"]
+    L2["Disabled for 1h 20m<br/>visible: disableEndTime set<br/>and breaks disabled"]
+    L3["Outside of working hours<br/>visible: not in hours"]
+    L4["Idle<br/>visible: checkIdle true"]
+
+    A1["Enable<br/>visible: breaks disabled<br/>clears disableEndTime"]
+    A2["Disable...<br/>visible: breaks enabled"]
+    D1["Indefinitely"]
+    D2["30 minutes"]
+    D3["1 hour"]
+    D4["2 hours"]
+    D5["4 hours"]
+    D6["Rest of day<br/>until 23:59:59 local"]
+    A3["Start break now<br/>visible: not having break"]
+
+    O1["Settings..."]
+    O2["About...<br/>version, website, source, licence"]
+    O3["Quit<br/>app.exit(0)"]
+
+    EFF1["setSettings breaksEnabled false,<br/>close break windows if open"]
+    EFF2["disableEndTime = now + duration<br/>persisted, polled every 5 s"]
+    EFF3["startBreakNow<br/>startedFromTray = true"]
+
+    ROOT --> TITLE
+    ROOT --> L1
+    ROOT --> L2
+    ROOT --> L3
+    ROOT --> L4
+    ROOT --> A1
+    ROOT --> A2
+    ROOT --> A3
+    ROOT --> O1
+    ROOT --> O2
+    ROOT --> O3
+    A2 --> D1
+    A2 --> D2
+    A2 --> D3
+    A2 --> D4
+    A2 --> D5
+    A2 --> D6
+
+    D1 -.-> EFF1
+    D2 -.-> EFF2
+    D3 -.-> EFF2
+    D4 -.-> EFF2
+    D5 -.-> EFF2
+    D6 -.-> EFF2
+    EFF2 -.-> EFF1
+    A3 -.-> EFF3
+
+    classDef root fill:#e8e6ff,stroke:#15140f,color:#15140f
+    classDef grp fill:#e0fbff,stroke:#15140f,color:#15140f
+    classDef leaf fill:#fbf1e0,stroke:#15140f,color:#15140f
+    classDef out fill:#e3f7e8,stroke:#15140f,color:#15140f
+    classDef user fill:#ffffff,stroke:#15140f,color:#15140f,stroke-dasharray: 4 3
+
+    class ROOT root
+    class TITLE,A2 grp
+    class L1,L2,L3,L4 user
+    class A1,A3,D1,D2,D3,D4,D5,D6,O1,O2,O3 leaf
+    class EFF1,EFF2,EFF3 out

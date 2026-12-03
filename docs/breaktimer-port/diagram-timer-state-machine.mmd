@@ -1,0 +1,57 @@
+stateDiagram-v2
+    direction TB
+
+    state "Dormant: breakTime null" as Dormant
+    state "Scheduled: breakTime set, counting down" as Scheduled
+    state "Away: idle or locked, breakTime null, idleStart set" as Away
+    state "Notification-mode break (instant)" as Notif
+    state "Popup break in progress" as InBreak
+
+    state Strip {
+        state "Grace, 0 to 60 s: Start your break when ready" as Grace
+        state "Countdown, 60 to 120 s: Break starting in Ns" as Countdown
+        [*] --> Grace
+        Grace --> Countdown: 60 s elapsed
+    }
+
+    [*] --> Scheduled: initBreaks with breaksEnabled
+    [*] --> Dormant: initBreaks with breaks disabled
+
+    Scheduled --> Strip: now after breakTime, Popup, not immediate
+    Scheduled --> InBreak: now after breakTime, Popup, immediatelyStartBreaks
+    Scheduled --> Notif: now after breakTime, NOTIFICATION type
+    Scheduled --> InBreak: tray Start break now
+    Dormant --> InBreak: tray Start break now (ignores enabled and hours)
+
+    Scheduled --> Dormant: disabled or outside working hours, breakTime null
+    Scheduled --> Away: idle over idleReset, or locked over idleReset
+    Away --> Scheduled: active again, idle reset (notice, count 0, last break = now)
+    Away --> Away: locked longer than frequency, idleStart cleared
+    Dormant --> Scheduled: enabled, in hours, not idle, full frequency
+
+    Scheduled --> Scheduled: clock gap over frequency (sleep), reset and reschedule
+    Scheduled --> Scheduled: clock gap over idleReset, idle reset
+    Scheduled --> Scheduled: settings saved, initBreaks restarts countdown
+
+    Notif --> Scheduled: notify, start sound, mark completed, next frequency
+    Strip --> Scheduled: Snooze, count plus 1, next postponeLength
+    Strip --> Scheduled: Skip, count plus 1, next frequency
+    Strip --> InBreak: Start pressed or countdown over, BREAK_START
+    InBreak --> Scheduled: end reached or End or Cancel, windows close
+    Strip --> Dormant: tray Disable, closeBreakWindows
+    InBreak --> Dormant: tray Disable, closeBreakWindows
+
+    note right of InBreak
+        Completed only if duration is at least
+        half of breakLengthSeconds.
+        Label reads Cancel Break below 50 percent,
+        End Break from 50 percent.
+    end note
+
+    note right of Strip
+        Snooze shown only if postponeBreakEnabled,
+        postponedCount below postponeLimit (0 means no limit)
+        and not immediatelyStartBreaks.
+        Skip shown only if skipBreakEnabled
+        and not immediatelyStartBreaks.
+    end note
