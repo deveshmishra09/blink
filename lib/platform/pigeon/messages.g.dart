@@ -303,6 +303,130 @@ class DeviceState {
   }
 }
 
+class PermissionState {
+  PermissionState({
+    required this.notificationsRequired,
+    required this.notifications,
+    required this.overlay,
+    required this.batteryExempt,
+  });
+
+  /// Android 13 and later ask for notification permission at run time.
+  bool notificationsRequired;
+
+  bool notifications;
+
+  bool overlay;
+
+  bool batteryExempt;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      notificationsRequired,
+      notifications,
+      overlay,
+      batteryExempt,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PermissionState decode(Object result) {
+    result as List<Object?>;
+    return PermissionState(
+      notificationsRequired: result[0]! as bool,
+      notifications: result[1]! as bool,
+      overlay: result[2]! as bool,
+      batteryExempt: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PermissionState || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(notificationsRequired, other.notificationsRequired) &&
+        _deepEquals(notifications, other.notifications) &&
+        _deepEquals(overlay, other.overlay) &&
+        _deepEquals(batteryExempt, other.batteryExempt);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PermissionState(notificationsRequired: $notificationsRequired, notifications: $notifications, overlay: $overlay, batteryExempt: $batteryExempt)';
+  }
+}
+
+class AppInfo {
+  AppInfo({
+    required this.versionName,
+    required this.versionCode,
+    required this.manufacturer,
+    required this.sdkInt,
+  });
+
+  String versionName;
+
+  int versionCode;
+
+  String manufacturer;
+
+  int sdkInt;
+
+  List<Object?> _toList() {
+    return <Object?>[versionName, versionCode, manufacturer, sdkInt];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static AppInfo decode(Object result) {
+    result as List<Object?>;
+    return AppInfo(
+      versionName: result[0]! as String,
+      versionCode: result[1]! as int,
+      manufacturer: result[2]! as String,
+      sdkInt: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! AppInfo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(versionName, other.versionName) &&
+        _deepEquals(versionCode, other.versionCode) &&
+        _deepEquals(manufacturer, other.manufacturer) &&
+        _deepEquals(sdkInt, other.sdkInt);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'AppInfo(versionName: $versionName, versionCode: $versionCode, manufacturer: $manufacturer, sdkInt: $sdkInt)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -325,6 +449,12 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is DeviceState) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
+    } else if (value is PermissionState) {
+      buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    } else if (value is AppInfo) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -345,6 +475,10 @@ class _PigeonCodec extends StandardMessageCodec {
         return StatusMessage.decode(readValue(buffer)!);
       case 133:
         return DeviceState.decode(readValue(buffer)!);
+      case 134:
+        return PermissionState.decode(readValue(buffer)!);
+      case 135:
+        return AppInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1522,5 +1656,149 @@ abstract class PlatformSignals {
         });
       }
     }
+  }
+}
+
+/// Implemented by MainActivity (PRD 6.2, FR-BG-20).
+class SystemApi {
+  /// Constructor for [SystemApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  SystemApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<PermissionState> permissions() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.permissions$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PermissionState;
+  }
+
+  /// Shows the runtime prompt; true when granted.
+  Future<bool> requestNotifications() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.requestNotifications$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  Future<void> openNotificationSettings() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.openNotificationSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> openOverlaySettings() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.openOverlaySettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> openBatterySettings() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.openBatterySettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<AppInfo> appInfo() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.appInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as AppInfo;
+  }
+
+  /// "home" or "settings", from the intent that opened the activity.
+  Future<String> initialRoute() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.initialRoute$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
   }
 }

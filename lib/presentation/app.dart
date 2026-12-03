@@ -1,0 +1,62 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'home/home_screen.dart';
+import 'onboarding/onboarding_screen.dart';
+import 'providers.dart';
+import 'settings/settings_screen.dart';
+import 'theme.dart';
+
+/// Root of MainActivity's engine.
+class BlinkApp extends ConsumerStatefulWidget {
+  const BlinkApp({super.key});
+
+  @override
+  ConsumerState<BlinkApp> createState() => _BlinkAppState();
+}
+
+class _BlinkAppState extends ConsumerState<BlinkApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Permissions are granted in system screens: re-check on resume.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => ref.read(permissionsProvider.notifier).refresh(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final route = await ref.read(uiBridgeProvider).initialRoute();
+      if (route == 'settings' &&
+          (await ref.read(appInitializedProvider.future))) {
+        await _navigator.currentState?.push(
+          MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initialized = ref.watch(appInitializedProvider);
+    return MaterialApp(
+      navigatorKey: _navigator,
+      title: 'Blink',
+      theme: blinkTheme(Brightness.light),
+      darkTheme: blinkTheme(Brightness.dark),
+      home: initialized.when(
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
+        error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+        data: (done) => done ? const HomeScreen() : const OnboardingScreen(),
+      ),
+    );
+  }
+}

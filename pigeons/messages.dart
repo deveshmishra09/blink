@@ -235,3 +235,55 @@ abstract class PlatformSignals {
   @async
   void onControlAction(String action, int? minutes);
 }
+
+// ---- UI engine (MainActivity) to Android system screens ---------------
+
+class PermissionState {
+  PermissionState({
+    required this.notificationsRequired,
+    required this.notifications,
+    required this.overlay,
+    required this.batteryExempt,
+  });
+
+  /// Android 13 and later ask for notification permission at run time.
+  bool notificationsRequired;
+  bool notifications;
+  bool overlay;
+  bool batteryExempt;
+}
+
+class AppInfo {
+  AppInfo({
+    required this.versionName,
+    required this.versionCode,
+    required this.manufacturer,
+    required this.sdkInt,
+  });
+
+  String versionName;
+  int versionCode;
+  String manufacturer;
+  int sdkInt;
+}
+
+/// Implemented by MainActivity (PRD 6.2, FR-BG-20).
+@HostApi()
+abstract class SystemApi {
+  PermissionState permissions();
+
+  /// Shows the runtime prompt; true when granted.
+  @asyncCallback
+  bool requestNotifications();
+
+  void openNotificationSettings();
+
+  void openOverlaySettings();
+
+  void openBatterySettings();
+
+  AppInfo appInfo();
+
+  /// "home" or "settings", from the intent that opened the activity.
+  String initialRoute();
+}

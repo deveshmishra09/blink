@@ -1,0 +1,161 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../domain/settings.dart';
+import '../domain/status.dart';
+import 'pigeon/messages.g.dart' as p;
+
+/// Permission states shown in onboarding and the System tab (PRD 6.2).
+typedef Permissions = ({
+  bool notificationsRequired,
+  bool notifications,
+  bool overlay,
+  bool batteryExempt,
+});
+
+typedef AppVersion = ({
+  String versionName,
+  int versionCode,
+  String manufacturer,
+  int sdkInt,
+});
+
+/// Everything the Settings, onboarding and Home UI needs from the engine and
+/// the system, behind one interface so widgets are testable without a host.
+abstract interface class UiBridge {
+  Future<Settings> settings();
+  Future<void> saveSettings(Settings settings);
+  Future<bool> appInitialized();
+  Future<void> setAppInitialized();
+  Future<Status> status();
+  Stream<Status> get statusChanges;
+  Future<void> startBreakNow();
+  Future<void> enableBreaks();
+
+  /// Indefinitely when [minutes] is null.
+  Future<void> disableBreaks(int? minutes);
+  Future<void> disableRestOfDay();
+  Future<void> previewSound(SoundType type, double volume);
+  Future<void> quit();
+  Future<Permissions> permissions();
+  Future<bool> requestNotifications();
+  Future<void> openNotificationSettings();
+  Future<void> openOverlaySettings();
+  Future<void> openBatterySettings();
+  Future<AppVersion> appInfo();
+  Future<String> initialRoute();
+}
+
+/// The bridge over the Kotlin hub, for MainActivity's engine.
+final class PigeonUiBridge implements UiBridge, p.UiEvents {
+  PigeonUiBridge({p.EngineCommands? engine, p.SystemApi? system})
+    : _engine = engine ?? p.EngineCommands(),
+      _system = system ?? p.SystemApi() {
+    p.UiEvents.setUp(this);
+  }
+
+  final p.EngineCommands _engine;
+  final p.SystemApi _system;
+  final StreamController<Status> _status = StreamController.broadcast();
+
+  // ---- UiEvents from the hub --------------------------------------------
+
+  @override
+  void onStatus(p.StatusMessage status) => _status.add(
+    Status.fromJson(jsonDecode(status.statusJson) as Map<String, Object?>),
+  );
+
+  // Overlay events matter to the overlay engine only.
+  @override
+  void onOverlay(p.OverlayCommand command) {}
+
+  @override
+  void onOverlayHidden() {}
+
+  @override
+  void onOverlayClosing() {}
+
+  // ---- UiBridge --------------------------------------------------------
+
+  @override
+  Future<Settings> settings() async => Settings.fromJson(
+    jsonDecode(await _engine.getSettingsJson()) as Map<String, Object?>,
+  );
+
+  @override
+  Future<void> saveSettings(Settings settings) =>
+      _engine.saveSettingsJson(jsonEncode(settings.toJson()));
+
+  @override
+  Future<bool> appInitialized() => _engine.getAppInitialized();
+
+  @override
+  Future<void> setAppInitialized() => _engine.setAppInitialized();
+
+  @override
+  Future<Status> status() async {
+    final message = await _engine.getStatus();
+    return Status.fromJson(
+      jsonDecode(message.statusJson) as Map<String, Object?>,
+    );
+  }
+
+  @override
+  Stream<Status> get statusChanges => _status.stream;
+
+  @override
+  Future<void> startBreakNow() => _engine.startBreakNow();
+
+  @override
+  Future<void> enableBreaks() => _engine.enableBreaks();
+
+  @override
+  Future<void> disableBreaks(int? minutes) => _engine.disableBreaks(minutes);
+
+  @override
+  Future<void> disableRestOfDay() => _engine.disableRestOfDay();
+
+  @override
+  Future<void> previewSound(SoundType type, double volume) =>
+      _engine.previewSound(type.wire, volume);
+
+  @override
+  Future<void> quit() => _engine.quit();
+
+  @override
+  Future<Permissions> permissions() async {
+    final s = await _system.permissions();
+    return (
+      notificationsRequired: s.notificationsRequired,
+      notifications: s.notifications,
+      overlay: s.overlay,
+      batteryExempt: s.batteryExempt,
+    );
+  }
+
+  @override
+  Future<bool> requestNotifications() => _system.requestNotifications();
+
+  @override
+  Future<void> openNotificationSettings() => _system.openNotificationSettings();
+
+  @override
+  Future<void> openOverlaySettings() => _system.openOverlaySettings();
+
+  @override
+  Future<void> openBatterySettings() => _system.openBatterySettings();
+
+  @override
+  Future<AppVersion> appInfo() async {
+    final a = await _system.appInfo();
+    return (
+      versionName: a.versionName,
+      versionCode: a.versionCode,
+      manufacturer: a.manufacturer,
+      sdkInt: a.sdkInt,
+    );
+  }
+
+  @override
+  Future<String> initialRoute() => _system.initialRoute();
+}

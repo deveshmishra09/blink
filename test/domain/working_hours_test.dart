@@ -46,4 +46,37 @@ void main() {
     final off = s.copyWith(workingHoursEnabled: false);
     expect(inWorkingHoursAt(DateTime(2026, 8, 30, 3), off), isTrue);
   });
+
+  group('range editing', () {
+    const r = WorkingHoursRange(fromMinutes: 540, toMinutes: 1080);
+    test('start before end is kept', () {
+      expect(
+        withStart(r, 600),
+        const WorkingHoursRange(fromMinutes: 600, toMinutes: 1080),
+      );
+    });
+    test('start at or after end pushes end by 30 min', () {
+      expect(
+        withStart(r, 1080),
+        const WorkingHoursRange(fromMinutes: 1080, toMinutes: 1110),
+      );
+    });
+    test('E27 end is capped at 23:59', () {
+      expect(
+        withStart(r, 1425),
+        const WorkingHoursRange(fromMinutes: 1425, toMinutes: 1439),
+      );
+      expect(
+        withStart(r, 1439),
+        const WorkingHoursRange(fromMinutes: 1438, toMinutes: 1439),
+      );
+    });
+    test('E28 end at or before start is ignored', () {
+      expect(withEnd(r, 540), r);
+      expect(
+        withEnd(r, 600),
+        const WorkingHoursRange(fromMinutes: 540, toMinutes: 600),
+      );
+    });
+  });
 }

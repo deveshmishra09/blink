@@ -386,6 +386,105 @@ data class DeviceState (
     return "DeviceState(interactive=$interactive, locked=$locked, inCall=$inCall)"
   }
 }
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class PermissionState (
+  /** Android 13 and later ask for notification permission at run time. */
+  val notificationsRequired: Boolean,
+  val notifications: Boolean,
+  val overlay: Boolean,
+  val batteryExempt: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PermissionState {
+      val notificationsRequired = pigeonVar_list[0] as Boolean
+      val notifications = pigeonVar_list[1] as Boolean
+      val overlay = pigeonVar_list[2] as Boolean
+      val batteryExempt = pigeonVar_list[3] as Boolean
+      return PermissionState(notificationsRequired, notifications, overlay, batteryExempt)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      notificationsRequired,
+      notifications,
+      overlay,
+      batteryExempt,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PermissionState
+    return MessagesPigeonUtils.deepEquals(this.notificationsRequired, other.notificationsRequired) && MessagesPigeonUtils.deepEquals(this.notifications, other.notifications) && MessagesPigeonUtils.deepEquals(this.overlay, other.overlay) && MessagesPigeonUtils.deepEquals(this.batteryExempt, other.batteryExempt)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.notificationsRequired)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.notifications)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.overlay)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.batteryExempt)
+    return result
+  }
+  override fun toString(): String {
+    return "PermissionState(notificationsRequired=$notificationsRequired, notifications=$notifications, overlay=$overlay, batteryExempt=$batteryExempt)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class AppInfo (
+  val versionName: String,
+  val versionCode: Long,
+  val manufacturer: String,
+  val sdkInt: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): AppInfo {
+      val versionName = pigeonVar_list[0] as String
+      val versionCode = pigeonVar_list[1] as Long
+      val manufacturer = pigeonVar_list[2] as String
+      val sdkInt = pigeonVar_list[3] as Long
+      return AppInfo(versionName, versionCode, manufacturer, sdkInt)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      versionName,
+      versionCode,
+      manufacturer,
+      sdkInt,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as AppInfo
+    return MessagesPigeonUtils.deepEquals(this.versionName, other.versionName) && MessagesPigeonUtils.deepEquals(this.versionCode, other.versionCode) && MessagesPigeonUtils.deepEquals(this.manufacturer, other.manufacturer) && MessagesPigeonUtils.deepEquals(this.sdkInt, other.sdkInt)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.versionName)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.versionCode)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.manufacturer)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.sdkInt)
+    return result
+  }
+  override fun toString(): String {
+    return "AppInfo(versionName=$versionName, versionCode=$versionCode, manufacturer=$manufacturer, sdkInt=$sdkInt)"
+  }
+}
 private open class MessagesPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -414,6 +513,16 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
           DeviceState.fromList(it)
         }
       }
+      134.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PermissionState.fromList(it)
+        }
+      }
+      135.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          AppInfo.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -437,6 +546,14 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       is DeviceState -> {
         stream.write(133)
+        writeValue(stream, value.toList())
+      }
+      is PermissionState -> {
+        stream.write(134)
+        writeValue(stream, value.toList())
+      }
+      is AppInfo -> {
+        stream.write(135)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1483,6 +1600,145 @@ class PlatformSignals(private val binaryMessenger: BinaryMessenger, private val 
         } else {
           continuation.resumeWithException(MessagesPigeonUtils.createConnectionError(channelName))
         } 
+      }
+    }
+  }
+}
+/**
+ * Implemented by MainActivity (PRD 6.2, FR-BG-20).
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface SystemApi {
+  fun permissions(): PermissionState
+  /** Shows the runtime prompt; true when granted. */
+  fun requestNotifications(callback: (Result<Boolean>) -> Unit)
+  fun openNotificationSettings()
+  fun openOverlaySettings()
+  fun openBatterySettings()
+  fun appInfo(): AppInfo
+  /** "home" or "settings", from the intent that opened the activity. */
+  fun initialRoute(): String
+
+  companion object {
+    /** The codec used by SystemApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      MessagesPigeonCodec()
+    }
+    /** Sets up an instance of `SystemApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: SystemApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.permissions$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.permissions())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.requestNotifications$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.requestNotifications{ result: Result<Boolean> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.openNotificationSettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.openNotificationSettings()
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.openOverlaySettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.openOverlaySettings()
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.openBatterySettings$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.openBatterySettings()
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.appInfo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.appInfo())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.initialRoute$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.initialRoute())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
       }
     }
   }
