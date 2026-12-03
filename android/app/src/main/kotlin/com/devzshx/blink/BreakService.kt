@@ -31,6 +31,7 @@ class BreakService : Service() {
   private lateinit var state: ServiceState
   private lateinit var monitor: DeviceMonitor
   private lateinit var sounds: SoundPlayer
+  private lateinit var overlay: OverlayController
   private lateinit var engine: FlutterEngine
 
   override fun onCreate() {
@@ -46,6 +47,10 @@ class BreakService : Service() {
     Watchdog.schedule(this)
 
     sounds = SoundPlayer(this)
+    overlay =
+      OverlayController(this, app) {
+        app.hub.signal("onOverlayClosedExternally") { onOverlayClosedExternally() }
+      }
     monitor = DeviceMonitor(this) { device -> app.hub.signal("onDeviceState") { onDeviceState(device) } }
     val loader = FlutterInjector.instance().flutterLoader()
     engine =
@@ -79,6 +84,7 @@ class BreakService : Service() {
 
   override fun onDestroy() {
     monitor.stop()
+    overlay.hide()
     app.hub.detachEngine()
     PlatformEffects.setUp(engine.dartExecutor.binaryMessenger, null)
     engine.destroy()
@@ -118,12 +124,24 @@ class BreakService : Service() {
       app.hub.engineReady()
     }
 
-    // The overlay window is added in milestone M5; UI engines are told now.
-    override fun showOverlay(command: OverlayCommand) = app.hub.broadcastOverlay(command)
+    override fun showOverlay(command: OverlayCommand) {
+      if (!overlay.show(command)) {
+        // FR-ENG-17: no permission; the break ends as if closed externally.
+        notifier.breakNotice("Time for a break!", "Allow Blink to appear over other apps to see popup breaks.")
+        app.hub.signal("onOverlayClosedExternally") { onOverlayClosedExternally() }
+      }
+      app.hub.broadcastOverlay(command)
+    }
 
-    override fun hideOverlay() = app.hub.broadcastOverlayHidden()
+    override fun hideOverlay() {
+      overlay.hide()
+      app.hub.broadcastOverlayHidden()
+    }
 
-    override fun closeOverlay() = app.hub.broadcastOverlayClosing()
+    override fun closeOverlay() {
+      overlay.close()
+      app.hub.broadcastOverlayClosing()
+    }
 
     override fun playSound(soundType: String, isStart: Boolean, volume: Double, silencedAllowed: Boolean) =
       sounds.play(soundType, isStart, volume, silencedAllowed)
