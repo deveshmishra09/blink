@@ -177,8 +177,13 @@ class OverlayController(
               PixelFormat.TRANSLUCENT,
             )
             .apply {
-              layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+              } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+              }
             }
         else ->
           WindowManager.LayoutParams(
@@ -194,16 +199,19 @@ class OverlayController(
     return params
   }
 
-  /** Width in pixels and status bar height in pixels. */
+  /**
+   * Width in pixels and status bar height in pixels. Below API 30 there is
+   * no public inset query for an overlay window; Android 8 to 10 status
+   * bars are the standard 24 dp.
+   */
   private fun screen(): Pair<Int, Int> {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val metrics = windows.currentWindowMetrics
       val top = metrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
       return metrics.bounds.width() to top
     }
-    val res = context.resources
-    val id = res.getIdentifier("status_bar_height", "dimen", "android")
-    return res.displayMetrics.widthPixels to (if (id > 0) res.getDimensionPixelSize(id) else 0)
+    val metrics = context.resources.displayMetrics
+    return metrics.widthPixels to (LEGACY_STATUS_BAR_DP * metrics.density).roundToInt()
   }
 
   private inner class Host : OverlayHost {
@@ -223,5 +231,6 @@ class OverlayController(
     const val NARROW_DP = 400
     const val CARD_WIDTH_DP = 500
     const val CARD_HEIGHT_DP = 300
+    const val LEGACY_STATUS_BAR_DP = 24
   }
 }
