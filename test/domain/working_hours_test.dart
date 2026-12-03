@@ -1,0 +1,49 @@
+import 'package:blink/domain/settings.dart';
+import 'package:blink/domain/working_hours.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const s = Settings.defaults;
+  DateTime monday(int h, int m, [int sec = 0]) =>
+      DateTime(2026, 8, 24, h, m, sec);
+
+  test('A24 ends are inclusive at minute resolution (E25)', () {
+    expect(inWorkingHoursAt(monday(9, 0), s), isTrue);
+    expect(inWorkingHoursAt(monday(18, 0, 59), s), isTrue);
+    expect(inWorkingHoursAt(monday(8, 59, 59), s), isFalse);
+    expect(inWorkingHoursAt(monday(18, 1), s), isFalse);
+  });
+
+  test('A27 a disabled day is out of hours all day', () {
+    expect(inWorkingHoursAt(DateTime(2026, 8, 29, 12), s), isFalse); // Sat
+  });
+
+  test('A28 several ranges: the gap between them is out of hours', () {
+    final split = s.withDay(
+      Weekday.monday,
+      const WorkingHours(
+        enabled: true,
+        ranges: [
+          WorkingHoursRange(fromMinutes: 540, toMinutes: 720),
+          WorkingHoursRange(fromMinutes: 780, toMinutes: 1020),
+        ],
+      ),
+    );
+    expect(inWorkingHoursAt(monday(12, 30), split), isFalse);
+    expect(inWorkingHoursAt(monday(13, 0), split), isTrue);
+  });
+
+  test('A29 Sunday uses workingHoursSunday', () {
+    final sunday = s.withDay(
+      Weekday.sunday,
+      const WorkingHours(enabled: true, ranges: [defaultWorkingRange]),
+    );
+    expect(inWorkingHoursAt(DateTime(2026, 8, 30, 10), sunday), isTrue);
+    expect(inWorkingHoursAt(DateTime(2026, 8, 30, 10), s), isFalse);
+  });
+
+  test('A30 working hours disabled means always in hours', () {
+    final off = s.copyWith(workingHoursEnabled: false);
+    expect(inWorkingHoursAt(DateTime(2026, 8, 30, 3), off), isTrue);
+  });
+}

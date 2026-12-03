@@ -212,6 +212,13 @@ final class LogLine extends Effect {
   final String message;
 
   @override
+  bool operator ==(Object other) =>
+      other is LogLine && other.message == message;
+
+  @override
+  int get hashCode => message.hashCode;
+
+  @override
   String toString() => 'LogLine($message)';
 }
 

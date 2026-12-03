@@ -1,0 +1,90 @@
+import 'dart:convert';
+
+import 'package:blink/domain/settings.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('defaults match BreakTimer defaultSettings', () {
+    const s = Settings.defaults;
+    expect(s.breakFrequencySeconds, 1680);
+    expect(s.breakLengthSeconds, 120);
+    expect(s.postponeLengthSeconds, 180);
+    expect(s.postponeLimit, 0);
+    expect(s.idleResetLengthSeconds, 300);
+    expect(s.notificationType, NotificationType.popup);
+    expect(s.soundType, SoundType.gong);
+    expect(s.breakTitle, 'Time for a break.');
+    expect(
+      s.breakMessage,
+      'Rest your eyes.\nStretch your legs.\nBreathe. Relax.',
+    );
+    expect(s.backgroundColor, '#16a085');
+    expect(s.backdropOpacity, 0.7);
+    expect(s.skipBreakEnabled, isFalse);
+    expect(s.playSoundsWhenSilenced, isFalse);
+    for (final day in [Weekday.saturday, Weekday.sunday]) {
+      expect(s.hoursFor(day).enabled, isFalse);
+    }
+    expect(s.hoursFor(Weekday.monday).ranges.single, defaultWorkingRange);
+  });
+
+  test('JSON uses desktop keys and wire values and round-trips', () {
+    final json = Settings.defaults.toJson();
+    expect(json['notificationType'], 'POPUP');
+    expect(json['trayTextMode'], 'TIME_TO_NEXT_BREAK');
+    expect(json['soundType'], 'GONG');
+    expect(json['workingHoursMonday'], {
+      'enabled': true,
+      'ranges': [
+        {'fromMinutes': 540, 'toMinutes': 1080},
+      ],
+    });
+    final decoded = jsonDecode(jsonEncode(json)) as Map<String, Object?>;
+    expect(Settings.fromJson(decoded), Settings.defaults);
+  });
+
+  test('missing fields take defaults silently', () {
+    final messages = <String>[];
+    final s = Settings.fromJson({
+      'breakLengthSeconds': 30,
+    }, onInvalid: messages.add);
+    expect(s, Settings.defaults.copyWith(breakLengthSeconds: 30));
+    expect(messages, isEmpty);
+  });
+
+  test('A48 invalid fields are replaced by defaults and reported', () {
+    final messages = <String>[];
+    final s = Settings.fromJson({
+      'breakFrequencySeconds': -5,
+      'breakLengthSeconds': 86400,
+      'postponeLimit': 9,
+      'notificationType': 'BANNER',
+      'soundType': 3,
+      'breakSoundVolume': 1.5,
+      'backdropOpacity': 0.1,
+      'backgroundColor': 'teal',
+      'breakTitle': 'x' * 201,
+      'workingHoursMonday': {'enabled': true, 'ranges': <Object>[]},
+      'workingHoursTuesday': {
+        'enabled': true,
+        'ranges': [
+          {'fromMinutes': 1000, 'toMinutes': 900},
+        ],
+      },
+      'autoLaunch': 'yes',
+    }, onInvalid: messages.add);
+    expect(s, Settings.defaults);
+    expect(messages, hasLength(12));
+  });
+
+  test('colours are normalised to lower case', () {
+    expect(Settings.fromJson({'textColor': '#FFAA00'}).textColor, '#ffaa00');
+  });
+
+  test('ranges ending after 23:59 are invalid (fix E27)', () {
+    expect(
+      const WorkingHoursRange(fromMinutes: 1425, toMinutes: 1455).isValid,
+      isFalse,
+    );
+  });
+}
