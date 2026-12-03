@@ -85,4 +85,22 @@ void main() {
     await pumpWith(tester, bridge);
     expect(find.text('Settings'), findsOneWidget);
   });
+
+  testWidgets('a break in progress is shown once, without Start', (
+    tester,
+  ) async {
+    final bridge = FakeBridge(
+      currentStatus: const Status(
+        lines: [],
+        headline: 'Break in progress',
+        compactText: null,
+        breaksEnabled: true,
+        havingBreak: true,
+        canStartBreakNow: false,
+      ),
+    );
+    await pumpWith(tester, bridge);
+    expect(find.text('Break in progress'), findsOneWidget);
+    expect(find.text('Start break now'), findsNothing);
+  });
 }

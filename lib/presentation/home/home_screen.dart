@@ -109,10 +109,6 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(line, style: text.bodyLarge),
             ],
-            if (s.havingBreak) ...[
-              const SizedBox(height: 4),
-              Text('Break in progress', style: text.bodyLarge),
-            ],
             const SizedBox(height: 32),
             if (s.canStartBreakNow)
               FilledButton.icon(
