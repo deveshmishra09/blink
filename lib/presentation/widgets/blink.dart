@@ -1,0 +1,1082 @@
+/// Blink's component set, drawn to `docs/ui-overhaul/v2/v2-final.html`.
+///
+/// Everything reads [BlinkTokens]; nothing here knows about settings or the
+/// engine. Shape lock: controls are pills or circles, cards 28, inner cards
+/// 20, sheets 32. Presses scale to 0.97 in 120 ms (no splash).
+library;
+
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+
+const _press = Duration(milliseconds: 120);
+const _state = Duration(milliseconds: 160);
+
+/// Scales its child to 0.97 while pressed; the whole child is the target.
+class BlinkPressable extends StatefulWidget {
+  const BlinkPressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.semanticLabel,
+    this.button = true,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final String? semanticLabel;
+  final bool button;
+
+  @override
+  State<BlinkPressable> createState() => _BlinkPressableState();
+}
+
+class _BlinkPressableState extends State<BlinkPressable> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    return Semantics(
+      button: widget.button && enabled,
+      enabled: enabled,
+      label: widget.semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _set(true) : null,
+        onTapUp: enabled ? (_) => _set(false) : null,
+        onTapCancel: () => _set(false),
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedScale(
+          scale: _down ? .97 : 1,
+          duration: _press,
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// The reference toggle: a 52 x 30 pill with a solid 24 dp knob.
+class BlinkToggle extends StatelessWidget {
+  const BlinkToggle({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onHighlight = false,
+    this.semanticLabel,
+  });
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  /// Drawn on a highlighted card: lighter track, near-black knob.
+  final bool onHighlight;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final track = value
+        ? (onHighlight ? Colors.white.withValues(alpha: .6) : t.raised)
+        : t.sunk;
+    final knob = value
+        ? (onHighlight ? const Color(0xFF111111) : t.solid)
+        : (dark ? t.text1.withValues(alpha: .5) : t.raised);
+    return Semantics(
+      toggled: value,
+      enabled: onChanged != null,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onChanged == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onChanged!(!value);
+              },
+        child: Padding(
+          // 48 dp target around the 30 dp pill.
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Opacity(
+            opacity: onChanged == null ? .45 : 1,
+            child: AnimatedContainer(
+              duration: _state,
+              curve: Curves.easeOut,
+              width: 52,
+              height: 30,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: track,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: t.line),
+              ),
+              child: AnimatedAlign(
+                duration: _state,
+                curve: Curves.easeOut,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: knob,
+                    shape: BoxShape.circle,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 2,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum BlinkCircleStyle { raised, solid, ghost, highlight }
+
+/// A round icon button (44 dp by default; its hit area is at least 48 dp).
+class BlinkCircleButton extends StatelessWidget {
+  const BlinkCircleButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onPressed,
+    this.style = BlinkCircleStyle.raised,
+    this.size = 44,
+    this.iconSize = 20,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final BlinkCircleStyle style;
+  final double size;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final (bg, fg) = switch (style) {
+      BlinkCircleStyle.raised => (t.raised, t.text1),
+      BlinkCircleStyle.solid => (t.solid, t.onSolid),
+      BlinkCircleStyle.ghost => (Colors.transparent, t.text1),
+      BlinkCircleStyle.highlight => (t.highlight, t.onHighlight),
+    };
+    return Tooltip(
+      message: label,
+      child: BlinkPressable(
+        onTap: onPressed,
+        semanticLabel: label,
+        child: SizedBox.square(
+          dimension: math.max(size, 48),
+          child: Center(
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: bg,
+                shape: BoxShape.circle,
+                border: style == BlinkCircleStyle.ghost
+                    ? Border.all(color: t.lineStrong)
+                    : null,
+              ),
+              child: Icon(
+                icon,
+                size: iconSize,
+                color: onPressed == null ? fg.withValues(alpha: .4) : fg,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A surface card: tile colour, 28 radius, optionally the highlight.
+class BlinkCard extends StatelessWidget {
+  const BlinkCard({
+    super.key,
+    required this.child,
+    this.highlighted = false,
+    this.padding = const EdgeInsets.all(14),
+    this.radius = BlinkTokens.radiusCard,
+    this.onTap,
+    this.color,
+  });
+
+  final Widget child;
+  final bool highlighted;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final card = AnimatedContainer(
+      duration: _state,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? (highlighted ? t.highlight : t.tile),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: highlighted
+          ? DefaultTextStyle.merge(
+              style: TextStyle(color: t.onHighlight),
+              child: IconTheme.merge(
+                data: IconThemeData(color: t.onHighlight),
+                child: child,
+              ),
+            )
+          : child,
+    );
+    return onTap == null ? card : BlinkPressable(onTap: onTap, child: card);
+  }
+}
+
+/// A bento card: icon circle top left, a control top right, title and
+/// sub-line at the bottom. The highlighted card is the one that is "on".
+class BlinkBentoCard extends StatelessWidget {
+  const BlinkBentoCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.highlighted = false,
+    this.onTap,
+    this.height = 118,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final bool highlighted;
+  final VoidCallback? onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return BlinkCard(
+      highlighted: highlighted,
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: SizedBox(
+        height: height - 24,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: highlighted
+                        ? Colors.white.withValues(alpha: .55)
+                        : t.raised,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: highlighted ? t.onHighlight : t.text1,
+                  ),
+                ),
+                const Spacer(),
+                ?trailing,
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: BlinkType.label.copyWith(
+                    color: highlighted ? t.onHighlight : t.text1,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  subtitle,
+                  style: BlinkType.caption.copyWith(
+                    color: highlighted
+                        ? Colors.black.withValues(alpha: .62)
+                        : t.text2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The solid action pill: label left, a 46 dp highlight knob right.
+class BlinkActionPill extends StatelessWidget {
+  const BlinkActionPill({
+    super.key,
+    required this.label,
+    required this.icon,
+    this.onPressed,
+    this.quiet = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  /// The quiet form: tile colour, raised knob (a secondary action).
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bg = quiet ? t.tile : t.solid;
+    final fg = quiet ? t.text1 : t.onSolid;
+    return BlinkPressable(
+      onTap: onPressed,
+      semanticLabel: label,
+      child: Opacity(
+        opacity: onPressed == null ? .45 : 1,
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.fromLTRB(24, 0, 7, 0),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: BlinkType.action.copyWith(color: fg),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: quiet ? t.raised : t.highlight,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: quiet ? t.text1 : t.onHighlight,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A segmented pill; the selected segment is raised.
+class BlinkSegmented<T> extends StatelessWidget {
+  const BlinkSegmented({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.sunk,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (final (v, label) in options)
+            Expanded(
+              child: Semantics(
+                selected: v == value,
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onChanged == null ? null : () => onChanged!(v),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: v == value ? t.raised : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: v == value
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x1F000000),
+                                blurRadius: 3,
+                                offset: Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: v == value
+                            ? FontWeight.w500
+                            : FontWeight.w400,
+                        color: v == value ? t.text1 : t.text2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A setpoint card: a label, a big value with its unit, and − / + circles.
+class BlinkValueCard extends StatelessWidget {
+  const BlinkValueCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.unit,
+    this.onMinus,
+    this.onPlus,
+    this.onTapValue,
+    this.enabled = true,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final VoidCallback? onTapValue;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Opacity(
+      opacity: enabled ? 1 : .45,
+      child: BlinkCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: BlinkPressable(
+                onTap: enabled ? onTapValue : null,
+                semanticLabel: '$label $value $unit',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: BlinkType.caption.copyWith(color: t.text2),
+                    ),
+                    Text.rich(
+                      TextSpan(
+                        text: value,
+                        style: BlinkType.value.copyWith(
+                          fontSize: 30,
+                          color: t.text1,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: ' $unit',
+                            style: BlinkType.body.copyWith(
+                              fontSize: 15,
+                              color: t.text2,
+                              letterSpacing: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            BlinkCircleButton(
+              icon: Icons.remove,
+              label: 'Decrease $label',
+              onPressed: enabled ? onMinus : null,
+            ),
+            BlinkCircleButton(
+              icon: Icons.add,
+              label: 'Increase $label',
+              onPressed: enabled ? onPlus : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One tab of [BlinkTabBar].
+typedef BlinkTab = ({IconData icon, String label});
+
+/// The floating full-width tab bar: four equal tabs, the active one solid.
+class BlinkTabBar extends StatelessWidget {
+  const BlinkTabBar({
+    super.key,
+    required this.tabs,
+    required this.index,
+    required this.onSelect,
+  });
+
+  final List<BlinkTab> tabs;
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF242424)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: t.floatShadow,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Expanded(
+              child: Semantics(
+                selected: i == index,
+                button: true,
+                label: tabs[i].label,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onSelect(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: i == index ? t.solid : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(
+                      tabs[i].icon,
+                      size: 22,
+                      color: i == index ? t.onSolid : t.text2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A grouped list on a tile surface; rows are split by hairlines.
+class BlinkList extends StatelessWidget {
+  const BlinkList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(BlinkTokens.radiusCard),
+      child: ColoredBox(
+        color: t.tile,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: t.line),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A list row: optional icon well, title and sub-line, a trailing control
+/// (a chevron when tappable and nothing else is given).
+class BlinkListRow extends StatelessWidget {
+  const BlinkListRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.trailing,
+    this.onTap,
+    this.enabled = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: t.raised,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 19, color: t.text1),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: BlinkType.body.copyWith(
+                      fontSize: 14.5,
+                      color: t.text1,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: BlinkType.caption.copyWith(color: t.text2),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            trailing ??
+                (onTap != null
+                    ? Icon(Icons.chevron_right, size: 20, color: t.text3)
+                    : const SizedBox.shrink()),
+          ],
+        ),
+      ),
+    );
+    return Opacity(
+      opacity: enabled ? 1 : .45,
+      child: onTap == null || !enabled
+          ? row
+          : InkWell(onTap: onTap, child: row),
+    );
+  }
+}
+
+/// A small state tag; highlighted for a good state, sunk for one to act on.
+class BlinkTag extends StatelessWidget {
+  const BlinkTag(this.label, {super.key, this.highlighted = true});
+
+  final String label;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: highlighted ? t.highlight : t.sunk,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: BlinkType.caption.copyWith(
+          color: highlighted ? t.onHighlight : t.text2,
+        ),
+      ),
+    );
+  }
+}
+
+/// A slider in a 56 dp pill, with icons at both ends (lamp reference).
+class BlinkSliderPill extends StatelessWidget {
+  const BlinkSliderPill({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.leading,
+    this.trailing,
+    this.min = 0,
+    this.max = 1,
+    this.semanticLabel,
+  });
+
+  final double value;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+  final Widget? leading;
+  final Widget? trailing;
+  final double min;
+  final double max;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: t.tile,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          ?leading,
+          Expanded(
+            child: SliderTheme(
+              data: SliderThemeData(
+                trackHeight: 4,
+                activeTrackColor: t.solid,
+                inactiveTrackColor: t.lineStrong,
+                thumbColor: t.raised,
+                overlayShape: SliderComponentShape.noOverlay,
+                thumbShape: _RingThumb(ring: t.solid, fill: t.raised),
+                trackShape: const RoundedRectSliderTrackShape(),
+              ),
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                onChanged: onChanged,
+                onChangeEnd: onChangeEnd,
+                semanticFormatterCallback: semanticLabel == null
+                    ? null
+                    : (v) => '$semanticLabel ${(v * 100).round()}%',
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+class _RingThumb extends SliderComponentShape {
+  const _RingThumb({required this.ring, required this.fill});
+
+  final Color ring;
+  final Color fill;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size.square(22);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawCircle(
+      center.translate(0, 1),
+      11,
+      Paint()
+        ..color = const Color(0x40000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+    canvas.drawCircle(center, 11, Paint()..color = ring);
+    canvas.drawCircle(center, 5, Paint()..color = fill);
+  }
+}
+
+/// Opens a Blink sheet: page colour, 32 radius, drag handle, a title and an
+/// optional line under it.
+Future<T?> showBlinkSheet<T>(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) {
+      final t = context.tokens;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                title,
+                style: BlinkType.heading.copyWith(color: t.text1),
+              ),
+            ),
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                child: Text(
+                  message,
+                  style: BlinkType.body.copyWith(fontSize: 13, color: t.text2),
+                ),
+              ),
+            const SizedBox(height: 14),
+            builder(context),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// A value tile for sheets: a big light value over a small unit line.
+class BlinkOptionTile extends StatelessWidget {
+  const BlinkOptionTile({
+    super.key,
+    required this.value,
+    required this.unit,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final String value;
+  final String unit;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return BlinkPressable(
+      onTap: onTap,
+      semanticLabel: '$value $unit',
+      child: Container(
+        height: 74,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: t.tile,
+          borderRadius: BorderRadius.circular(BlinkTokens.radiusInner),
+          border: selected ? Border.all(color: t.text1, width: 2) : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              value,
+              style: BlinkType.value.copyWith(
+                color: t.text1,
+                fontSize: value.length > 3 ? 18 : 22,
+              ),
+            ),
+            Text(unit, style: BlinkType.caption.copyWith(color: t.text2)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How [BlinkArc] lights its ticks.
+enum ArcMode {
+  /// Lit ticks and knob in the highlight: Blink is counting.
+  counting,
+
+  /// Lit ticks in grey: counting something that is not a break.
+  muted,
+
+  /// No lit ticks: nothing is counting.
+  resting,
+}
+
+/// The Home dial: 55 ticks over 270 degrees. The first [fraction] of the
+/// ticks are lit and a knob marks the end of the lit run; [value] and
+/// [caption] sit in the middle.
+class BlinkArc extends StatelessWidget {
+  const BlinkArc({
+    super.key,
+    required this.fraction,
+    required this.value,
+    required this.caption,
+    this.mode = ArcMode.counting,
+    this.size = 176,
+  });
+
+  final double fraction;
+  final String value;
+  final String caption;
+  final ArcMode mode;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final scale = size / 176;
+    return Semantics(
+      label: '$value $caption',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: size,
+        height: size * 160 / 176,
+        child: CustomPaint(
+          painter: _ArcPainter(
+            fraction: mode == ArcMode.resting ? 0 : fraction.clamp(0, 1),
+            lit: mode == ArcMode.muted ? t.text3 : t.highlight,
+            knob: mode == ArcMode.muted ? t.text2 : t.highlight,
+            tick: t.tick,
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(top: 52 * scale),
+            child: Column(
+              children: [
+                FittedBox(
+                  child: Text(
+                    value,
+                    style: BlinkType.display.copyWith(
+                      color: t.text1,
+                      fontSize: 33 * scale,
+                      letterSpacing: -1.5 * scale,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 4 * scale),
+                Text(
+                  caption,
+                  style: BlinkType.caption.copyWith(
+                    color: t.text2,
+                    fontSize: 7.5 * scale + 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter({
+    required this.fraction,
+    required this.lit,
+    required this.knob,
+    required this.tick,
+  });
+
+  final double fraction;
+  final Color lit;
+  final Color knob;
+  final Color tick;
+
+  static const _n = 55;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Drawn in the design's 300 x 272 box (viewBox 0 18 300 272).
+    final s = size.width / 300;
+    canvas.save();
+    canvas.scale(s);
+    canvas.translate(0, -18);
+    const c = Offset(150, 150);
+    Offset at(double r, double deg) {
+      final a = (deg - 90) * math.pi / 180;
+      return c + Offset(r * math.cos(a), r * math.sin(a));
+    }
+
+    final litCount = (fraction * _n).round();
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < _n; i++) {
+      final d = -135 + 270 * i / (_n - 1);
+      final on = i < litCount;
+      paint
+        ..color = on ? lit : tick
+        ..strokeWidth = on ? 3.4 : 2.2;
+      canvas.drawLine(at(on ? 96 : 100, d), at(114, d), paint);
+    }
+    if (litCount > 0) {
+      canvas.drawCircle(
+        at(126, -135 + 270 * (litCount - 1) / (_n - 1)),
+        7,
+        Paint()..color = knob,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) =>
+      old.fraction != fraction ||
+      old.lit != lit ||
+      old.knob != knob ||
+      old.tick != tick;
+}
