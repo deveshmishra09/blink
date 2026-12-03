@@ -26,6 +26,11 @@ flutter:
 
   assets:
     - assets/sounds/
+    # Shown on About > Licences (lib/presentation/licenses.dart).
+    - NOTICE
+    - LICENSE
+    - assets/fonts/OFL.txt
+    - lib/vendor/portal_labs/LICENSE
 
   fonts:
     - family: Inter
