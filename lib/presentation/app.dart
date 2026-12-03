@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/settings.dart';
+
 import 'home/home_screen.dart';
 import 'onboarding/onboarding_screen.dart';
 import 'providers.dart';
@@ -55,11 +57,14 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
   @override
   Widget build(BuildContext context) {
     final initialized = ref.watch(appInitializedProvider);
+    final highlight =
+        ref.watch(savedSettingsProvider).value?.highlightColor ??
+        HighlightColor.sage;
     return MaterialApp(
       navigatorKey: _navigator,
       title: 'Blink',
-      theme: blinkTheme(Brightness.light),
-      darkTheme: blinkTheme(Brightness.dark),
+      theme: blinkTheme(Brightness.light, highlight: highlight),
+      darkTheme: blinkTheme(Brightness.dark, highlight: highlight),
       home: initialized.when(
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),

@@ -22,6 +22,7 @@ void main() {
     expect(s.backdropOpacity, 0.7);
     expect(s.skipBreakEnabled, isFalse);
     expect(s.playSoundsWhenSilenced, isFalse);
+    expect(s.highlightColor, HighlightColor.sage);
     for (final day in [Weekday.saturday, Weekday.sunday]) {
       expect(s.hoursFor(day).enabled, isFalse);
     }
@@ -75,6 +76,20 @@ void main() {
     }, onInvalid: messages.add);
     expect(s, Settings.defaults);
     expect(messages, hasLength(12));
+  });
+
+  test('highlight colour round-trips and falls back to sage', () {
+    final lime = Settings.defaults.copyWith(
+      highlightColor: HighlightColor.lime,
+    );
+    expect(lime.toJson()['highlightColor'], 'LIME');
+    expect(Settings.fromJson(lime.toJson()), lime);
+    final reported = <String>[];
+    final bad = Settings.fromJson({
+      'highlightColor': 'PURPLE',
+    }, onInvalid: reported.add);
+    expect(bad.highlightColor, HighlightColor.sage);
+    expect(reported, hasLength(1));
   });
 
   test('colours are normalised to lower case', () {

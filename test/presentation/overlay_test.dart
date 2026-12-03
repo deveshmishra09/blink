@@ -67,13 +67,13 @@ Future<void> pumpOverlay(
 }
 
 void main() {
-  // Real Inter metrics, so layout tests measure what users see.
+  // Real Geist metrics, so layout tests measure what users see.
   setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
+    final geist = FontLoader('Geist');
+    for (final w in ['Light', 'Regular', 'Medium']) {
+      geist.addFont(rootBundle.load('assets/fonts/Geist-$w.ttf'));
     }
-    await inter.load();
+    await geist.load();
   });
 
   testWidgets('FR-OVL-3 strip grace then countdown, buttons by session', (

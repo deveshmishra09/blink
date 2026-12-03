@@ -1,7 +1,8 @@
 /// Settings schema ported from BreakTimer `app/types/settings.ts`.
 ///
 /// Field names, units, enum wire values and defaults are identical to the
-/// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced`.
+/// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced` and
+/// `highlightColor`.
 library;
 
 enum NotificationType {
@@ -25,6 +26,22 @@ enum SoundType {
 
   /// Asset file stem, as in BreakTimer's `sounds/<type>_<start|end>.wav`.
   String get fileStem => wire.toLowerCase();
+}
+
+/// The app's single highlight colour (dial, progress, active card). Android
+/// only; the design's default is Sage.
+enum HighlightColor {
+  lime('LIME', 0xFFD4F06B, 0xFF151A05),
+  sage('SAGE', 0xFFA9C2A0, 0xFF11200F),
+  sand('SAND', 0xFFD9B98A, 0xFF2A1C08),
+  teal('TEAL', 0xFF6FDCC2, 0xFF05302A);
+
+  const HighlightColor(this.wire, this.argb, this.onArgb);
+  final String wire;
+
+  /// The colour itself, and the near-black text drawn on it.
+  final int argb;
+  final int onArgb;
 }
 
 enum TrayTextMode {
@@ -173,6 +190,7 @@ final class Settings {
     this.soundType = SoundType.gong,
     this.breakSoundVolume = 1,
     this.playSoundsWhenSilenced = false,
+    this.highlightColor = HighlightColor.sage,
     this.breakTitle = 'Time for a break.',
     this.breakMessage = 'Rest your eyes.\nStretch your legs.\nBreathe. Relax.',
     this.backgroundColor = '#16a085',
@@ -202,6 +220,7 @@ final class Settings {
   final SoundType soundType;
   final double breakSoundVolume;
   final bool playSoundsWhenSilenced;
+  final HighlightColor highlightColor;
   final String breakTitle;
   final String breakMessage;
   final String backgroundColor;
@@ -238,6 +257,7 @@ final class Settings {
     SoundType? soundType,
     double? breakSoundVolume,
     bool? playSoundsWhenSilenced,
+    HighlightColor? highlightColor,
     String? breakTitle,
     String? breakMessage,
     String? backgroundColor,
@@ -268,6 +288,7 @@ final class Settings {
     breakSoundVolume: breakSoundVolume ?? this.breakSoundVolume,
     playSoundsWhenSilenced:
         playSoundsWhenSilenced ?? this.playSoundsWhenSilenced,
+    highlightColor: highlightColor ?? this.highlightColor,
     breakTitle: breakTitle ?? this.breakTitle,
     breakMessage: breakMessage ?? this.breakMessage,
     backgroundColor: backgroundColor ?? this.backgroundColor,
@@ -302,6 +323,7 @@ final class Settings {
     'soundType': soundType.wire,
     'breakSoundVolume': breakSoundVolume,
     'playSoundsWhenSilenced': playSoundsWhenSilenced,
+    'highlightColor': highlightColor.wire,
     'breakTitle': breakTitle,
     'breakMessage': breakMessage,
     'backgroundColor': backgroundColor,
@@ -438,6 +460,11 @@ final class Settings {
         d.playSoundsWhenSilenced,
         asBool,
       ),
+      highlightColor: read(
+        'highlightColor',
+        d.highlightColor,
+        (v) => _byWire(HighlightColor.values, v, (e) => e.wire),
+      ),
       breakTitle: read(
         'breakTitle',
         d.breakTitle,
@@ -493,6 +520,7 @@ final class Settings {
         other.soundType == soundType &&
         other.breakSoundVolume == breakSoundVolume &&
         other.playSoundsWhenSilenced == playSoundsWhenSilenced &&
+        other.highlightColor == highlightColor &&
         other.breakTitle == breakTitle &&
         other.breakMessage == breakMessage &&
         other.backgroundColor == backgroundColor &&
@@ -524,6 +552,7 @@ final class Settings {
     soundType,
     breakSoundVolume,
     playSoundsWhenSilenced,
+    highlightColor,
     breakTitle,
     breakMessage,
     backgroundColor,

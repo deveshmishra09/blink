@@ -57,8 +57,8 @@ class AboutScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Inter typeface by Rasmus Andersson, SIL Open Font '
-            'License 1.1.',
+            'Geist typeface by the Geist Project Authors, SIL Open '
+            'Font License 1.1.',
           ),
           const SizedBox(height: 24),
           OutlinedButton(

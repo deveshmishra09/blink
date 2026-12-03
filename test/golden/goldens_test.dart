@@ -1,5 +1,5 @@
 // PRD Chapter 9 D09 and T4.11: screens in light and dark, the strip and
-// the break card, rendered with the real Inter font. Platform-sensitive:
+// the break card, rendered with the real Geist font. Platform-sensitive:
 // generated and checked on macOS (`flutter test --tags golden
 // --update-goldens`); Linux CI excludes the tag.
 @Tags(['golden'])
@@ -74,11 +74,11 @@ Future<void> _settings(WidgetTester tester, Brightness b, String? tab) async {
 
 void main() {
   setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
+    final geist = FontLoader('Geist');
+    for (final w in ['Light', 'Regular', 'Medium']) {
+      geist.addFont(rootBundle.load('assets/fonts/Geist-$w.ttf'));
     }
-    await inter.load();
+    await geist.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
