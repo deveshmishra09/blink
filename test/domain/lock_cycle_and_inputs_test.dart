@@ -69,6 +69,15 @@ void main() {
       );
     });
 
+    test('disabling indefinitely replaces a running timed disable', () {
+      final h = EngineHarness(_quick)
+        ..apply(DisableBreaks(monday9am, duration: const Duration(hours: 1)))
+        ..apply(DisableBreaks(monday9am));
+      expect(h.state.disableEndTime, isNull);
+      h.run(const Duration(hours: 2));
+      expect(h.settings.breaksEnabled, isFalse);
+    });
+
     test('disable for an hour or more logs hours and minutes', () {
       final h = EngineHarness(
         _quick,

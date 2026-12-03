@@ -70,7 +70,7 @@ Equivalence with desktop: on desktop the tick keeps running while locked; on And
 | Screen not interactive | not observed (ticker paused) |
 | Query failed | `unknown` (treated as not idle, as on desktop) |
 
-The engine's `checkIdle` is the desktop function unchanged (Study 4.2); it receives this value instead of `getSystemIdleState`.
+Keyguard and call state are read by polling every 2 s while the screen is on (plus every screen and time broadcast): the keyguard listener API needs a privileged permission, and one poll serves every API level. The engine's `checkIdle` is the desktop function unchanged (Study 4.2); it receives this value instead of `getSystemIdleState`.
 
 **FR-BG-11** (must) `idle` is never reported in the first release. Consequence, stated in the UI helper text (Chapter 6.3): on Android, "Smart Breaks" detects breaks from the screen being off or locked; the Smart Breaks switch controls the "automatically detected" notification and is kept for settings compatibility. Desktop behaviour E6 and E7 (lock and sleep count even with Smart Breaks off) is preserved. See Chapter 10, D3 and D4.
 

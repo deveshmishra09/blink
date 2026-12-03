@@ -151,5 +151,5 @@ Every row is a test. "Source" points to the Study; "Disp." is the disposition fr
 | G6 | Status text available on all devices, not only macOS | Notification and tile |
 | G7 | Single display by default; extra displays optional | Platform |
 | G8 | No in-app updater | Store distribution |
-| G9 | Defects D1, D2, D3, D4, D5, E15, E18, E22, E23, E27 fixed; also `startedFromTray` is cleared after a notification-mode break (desktop leaves it set, so a later popup break would skip its strip) | Study Chapter 7; found while porting |
+| G9 | Defects D1, D2, D3, D4, D5, E15, E18, E22, E23, E27 fixed; also `startedFromTray` is cleared after a notification-mode break (desktop leaves it set, so a later popup break would skip its strip); "Disable indefinitely" during a timed disable clears the timer (reachable on Android through shortcuts; the desktop tray hides Disable while disabled) | Study Chapter 7; found while porting |
 | G10 | Strings mention notification shade and boot instead of tray and login | Platform wording |

@@ -386,6 +386,9 @@ final class _Machine {
     if (duration == null) {
       log('Disabled breaks indefinitely');
       setBreaksEnabled(false);
+      // Shortcuts can send this while a timed disable runs (the desktop tray
+      // hides Disable then); indefinitely means no timer.
+      disableEndTime = null;
       return;
     }
     final minutes = duration.inMinutes;

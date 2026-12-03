@@ -1,0 +1,237 @@
+// Typed channels between the Flutter engines and the Kotlin host (PRD 3.4).
+//
+// Domain values (settings, status, break sessions) travel as JSON strings
+// produced by lib/domain, so their schema is defined once, in Dart.
+//
+// Regenerate with: dart run pigeon --input pigeons/messages.dart
+import 'package:pigeon/pigeon.dart';
+
+@ConfigurePigeon(
+  PigeonOptions(
+    dartOut: 'lib/platform/pigeon/messages.g.dart',
+    kotlinOut:
+        'android/app/src/main/kotlin/com/devzshx/blink/pigeon/Messages.g.kt',
+    kotlinOptions: KotlinOptions(package: 'com.devzshx.blink.pigeon'),
+    copyrightHeader: 'pigeons/copyright.txt',
+  ),
+)
+enum OverlayAction { start, snooze, skip, end }
+
+enum OverlayKind { strip, breaking }
+
+/// What the overlay must show.
+class OverlayCommand {
+  OverlayCommand({
+    required this.kind,
+    required this.sessionJson,
+    required this.settingsJson,
+    required this.fullScreen,
+  });
+
+  OverlayKind kind;
+  String sessionJson;
+  String settingsJson;
+
+  /// Break phase with backdrop: full screen, touches blocked.
+  bool fullScreen;
+}
+
+/// Status for the notification, tile and Home.
+class StatusMessage {
+  StatusMessage({
+    required this.statusJson,
+    required this.headline,
+    required this.breaksEnabled,
+    required this.canStartBreakNow,
+    this.compactText,
+  });
+
+  String statusJson;
+  String headline;
+  String? compactText;
+  bool breaksEnabled;
+  bool canStartBreakNow;
+}
+
+// ---- UI engines (Settings activity, overlay) to the Kotlin hub ---------
+
+/// Called by UI engines; the hub forwards each call to [EngineCommandHandler]
+/// in the engine isolate, starting the service first if needed.
+@HostApi()
+abstract class EngineCommands {
+  @asyncCallback
+  String getSettingsJson();
+
+  @asyncCallback
+  void saveSettingsJson(String json);
+
+  @asyncCallback
+  bool getAppInitialized();
+
+  @asyncCallback
+  void setAppInitialized();
+
+  @asyncCallback
+  StatusMessage getStatus();
+
+  @asyncCallback
+  void startBreakNow();
+
+  @asyncCallback
+  void enableBreaks();
+
+  /// Disable for [minutes], or indefinitely when null.
+  @asyncCallback
+  void disableBreaks(int? minutes);
+
+  @asyncCallback
+  void disableRestOfDay();
+
+  @asyncCallback
+  void overlayAction(OverlayAction action);
+
+  @asyncCallback
+  void previewSound(String soundType, double volume);
+
+  @asyncCallback
+  String importSettingsJson(String json);
+
+  @asyncCallback
+  String exportSettingsJson();
+
+  @asyncCallback
+  List<String> logFiles();
+
+  @asyncCallback
+  void quit();
+}
+
+/// Implemented by the engine isolate; same contract as [EngineCommands].
+@FlutterApi()
+abstract class EngineCommandHandler {
+  @async
+  String getSettingsJson();
+
+  @async
+  void saveSettingsJson(String json);
+
+  @async
+  bool getAppInitialized();
+
+  @async
+  void setAppInitialized();
+
+  @async
+  StatusMessage getStatus();
+
+  @async
+  void startBreakNow();
+
+  @async
+  void enableBreaks();
+
+  @async
+  void disableBreaks(int? minutes);
+
+  @async
+  void disableRestOfDay();
+
+  @async
+  void overlayAction(OverlayAction action);
+
+  @async
+  void previewSound(String soundType, double volume);
+
+  @async
+  String importSettingsJson(String json);
+
+  @async
+  String exportSettingsJson();
+
+  @async
+  List<String> logFiles();
+
+  @async
+  void quit();
+}
+
+/// Events broadcast by the hub to every UI engine (like sendIpc).
+@FlutterApi()
+abstract class UiEvents {
+  void onStatus(StatusMessage status);
+
+  void onOverlay(OverlayCommand command);
+
+  void onOverlayHidden();
+
+  void onOverlayClosing();
+}
+
+// ---- Engine isolate to the Kotlin platform layer ----------------------
+
+@HostApi()
+abstract class PlatformEffects {
+  /// The engine is running; queued commands may be delivered.
+  void engineReady();
+
+  void showOverlay(OverlayCommand command);
+
+  void hideOverlay();
+
+  void closeOverlay();
+
+  void playSound(
+    String soundType,
+    bool isStart,
+    double volume,
+    bool silencedAllowed,
+  );
+
+  void showBreakNotification(String title, String body);
+
+  void showIdleNotification(String body);
+
+  void updateStatus(StatusMessage status);
+
+  void setAutoLaunch(bool enabled);
+
+  /// Directory for settings.json, runtime.json and logs.
+  String filesDir();
+
+  /// `Settings.Global.BOOT_COUNT`, binding runtime.json to one boot.
+  int bootCount();
+
+  /// Current screen, keyguard and call state.
+  DeviceState deviceState();
+
+  /// The engine asked to stop (Quit).
+  void stopService();
+}
+
+class DeviceState {
+  DeviceState({
+    required this.interactive,
+    required this.locked,
+    required this.inCall,
+  });
+
+  bool interactive;
+  bool locked;
+  bool inCall;
+}
+
+/// Signals from the platform into the engine isolate.
+@FlutterApi()
+abstract class PlatformSignals {
+  @async
+  void onDeviceState(DeviceState state);
+
+  /// The overlay disappeared without a button press.
+  @async
+  void onOverlayClosedExternally();
+
+  /// A tile, shortcut or notification action: START_BREAK_NOW, ENABLE,
+  /// DISABLE (minutes, or null for indefinitely), REST_OF_DAY, QUIT.
+  @async
+  void onControlAction(String action, int? minutes);
+}

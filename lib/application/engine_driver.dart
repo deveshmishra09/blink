@@ -67,6 +67,13 @@ final class EngineDriver {
   bool get appInitialized => _appInitialized;
   bool get ticking => _ticker != null;
   Status? get status => _status;
+
+  /// What `settings.json` holds right now.
+  StoredSettings get storedSettings => StoredSettings(
+    settings: _settings,
+    appInitialized: _appInitialized,
+    disableEndTime: _state.disableEndTime,
+  );
   Stream<Status> get statusChanges => _statusController.stream;
 
   /// Loads settings, restores or initialises the scheduler and starts
@@ -130,6 +137,17 @@ final class EngineDriver {
         if (idle != null) _idle = idle;
         await _setInteractive(interactive);
       });
+
+  /// Screen, keyguard and call state together, as the host reports them.
+  Future<void> setDevice({
+    required bool interactive,
+    required IdleState idle,
+    required bool inCall,
+  }) => _enqueue(() async {
+    _idle = idle;
+    _inCall = inCall;
+    await _setInteractive(interactive);
+  });
 
   /// Keyguard or call state changed while the screen is on.
   Future<void> setIdleAndCall({IdleState? idle, bool? inCall}) =>
@@ -223,13 +241,7 @@ final class EngineDriver {
     await platform.updateStatus(next);
   }
 
-  Future<void> _saveSettings() => settingsRepository.save(
-    StoredSettings(
-      settings: _settings,
-      appInitialized: _appInitialized,
-      disableEndTime: _state.disableEndTime,
-    ),
-  );
+  Future<void> _saveSettings() => settingsRepository.save(storedSettings);
 
   /// Saves when anything but `lastTick` changed, or every 30 s.
   Future<void> _saveRuntimeIfNeeded() async {

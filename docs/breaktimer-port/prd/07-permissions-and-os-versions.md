@@ -6,8 +6,8 @@
 | Setting | Value | Reason |
 |---------|-------|--------|
 | `minSdk` | 26 (Android 8.0) | `TYPE_APPLICATION_OVERLAY`, notification channels and `startForegroundService` all exist from 26; avoids the deprecated `TYPE_PHONE` path |
-| `targetSdk` | 36 (Android 16) | Latest stable at the time of writing; all rules below assume it |
-| `compileSdk` | 36 | — |
+| `targetSdk` | 37 (Android 17) | Latest stable at the time of writing (raised from 36 during M3, 2026-12-03); Android 17 behaviour changes are verified on an API 37 image in M7 |
+| `compileSdk` | 37 | Required by `androidx.core` 1.19 |
 
 ### 7.2 Manifest
 

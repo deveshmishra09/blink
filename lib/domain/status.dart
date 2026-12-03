@@ -19,6 +19,15 @@ final class Status {
     required this.canStartBreakNow,
   });
 
+  factory Status.fromJson(Map<String, Object?> json) => Status(
+    lines: (json['lines']! as List<Object?>).cast<String>(),
+    headline: json['headline']! as String,
+    compactText: json['compactText'] as String?,
+    breaksEnabled: json['breaksEnabled']! as bool,
+    havingBreak: json['havingBreak']! as bool,
+    canStartBreakNow: json['canStartBreakNow']! as bool,
+  );
+
   /// Tray status lines in menu order (Study Table 6.7), only the visible ones.
   final List<String> lines;
 
@@ -31,6 +40,15 @@ final class Status {
   final bool breaksEnabled;
   final bool havingBreak;
   final bool canStartBreakNow;
+
+  Map<String, Object?> toJson() => {
+    'lines': lines,
+    'headline': headline,
+    'compactText': compactText,
+    'breaksEnabled': breaksEnabled,
+    'havingBreak': havingBreak,
+    'canStartBreakNow': canStartBreakNow,
+  };
 
   @override
   bool operator ==(Object other) =>
