@@ -1,0 +1,27 @@
+Blink
+Copyright (C) 2026 Blink contributors
+
+Blink is a derivative work of BreakTimer:
+
+    BreakTimer
+    Copyright (C) 2019 Thomas James Watson
+    https://github.com/tom-james-watson/breaktimer-app
+    Licensed under the GNU General Public License, version 3 or later.
+
+Blink ports BreakTimer's behaviour, user-facing strings and sound assets
+(assets/sounds/*.wav) to Flutter for Android.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Third-party assets:
+
+    Inter typeface (assets/fonts/Inter-*.woff2 converted to TTF where needed)
+    Copyright (c) 2016 The Inter Project Authors
+    Licensed under the SIL Open Font License, version 1.1.
