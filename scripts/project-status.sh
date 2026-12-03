@@ -53,9 +53,6 @@ fi
 item_id=$(jq -r '.id' <<<"$item_json")
 issue_number=$(jq -r '.content.number' <<<"$item_json")
 
-gh project item-edit --id "$item_id" --project-id "$PROJECT_ID" \
-  --field-id "$STATUS_FIELD_ID" --single-select-option-id "$option_id" >/dev/null
-
 issue_state=$(gh issue view "$issue_number" -R "$REPO" --json state --jq .state)
 if [[ "$status" == "done" ]]; then
   if [[ "$issue_state" == "OPEN" ]]; then
@@ -70,5 +67,10 @@ else
     gh issue comment "$issue_number" -R "$REPO" --body "$option_name: $note" >/dev/null
   fi
 fi
+
+# Set the status last: the project's built-in workflow closes an issue as
+# soon as its status becomes Done, so the comment and close above go first.
+gh project item-edit --id "$item_id" --project-id "$PROJECT_ID" \
+  --field-id "$STATUS_FIELD_ID" --single-select-option-id "$option_id" >/dev/null
 
 echo "$task_id (#$issue_number) -> $option_name"
