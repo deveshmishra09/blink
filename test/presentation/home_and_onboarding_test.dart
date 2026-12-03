@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_bridge.dart';
 
 void main() {
-  testWidgets('FR-UI-1 onboarding walks the needed steps then finishes', (
+  testWidgets('D08 FR-UI-1 onboarding walks the needed steps then finishes', (
     tester,
   ) async {
     final bridge = FakeBridge(
@@ -31,7 +31,9 @@ void main() {
     expect(find.text('Next break in 25 minutes'), findsOneWidget);
   });
 
-  testWidgets('FR-UI-10 Home disable sheet and live status', (tester) async {
+  testWidgets('F06 FR-UI-10 Home disable sheet and live status', (
+    tester,
+  ) async {
     final bridge = FakeBridge();
     await pumpWith(tester, bridge);
     await tester.tap(find.text('Disable...'));
@@ -104,7 +106,7 @@ void main() {
     expect(find.text('Start break now'), findsNothing);
   });
 
-  testWidgets('FR-SET-9 About imports, exports and shares logs', (
+  testWidgets('F07 FR-SET-9 About imports, exports and shares logs', (
     tester,
   ) async {
     final bridge = FakeBridge();
@@ -124,5 +126,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not import that file'), findsOneWidget);
     expect(bridge.calls, ['import', 'export', 'shareLogs', 'import']);
+  });
+
+  testWidgets('F06 every Disable duration reaches the engine', (tester) async {
+    final bridge = FakeBridge();
+    await pumpWith(tester, bridge);
+    for (final label in [
+      'Indefinitely',
+      '30 minutes',
+      '1 hour',
+      '2 hours',
+      '4 hours',
+      'Rest of day',
+    ]) {
+      await tester.tap(find.text('Disable...'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(bridge.calls, [
+      'disable null',
+      'disable 30',
+      'disable 60',
+      'disable 120',
+      'disable 240',
+      'restOfDay',
+    ]);
+  });
+
+  testWidgets('D08 Back does not dismiss onboarding', (tester) async {
+    final bridge = FakeBridge(initialized: false);
+    await pumpWith(tester, bridge);
+    expect(find.text('Blink runs in the background'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Blink runs in the background'), findsOneWidget);
+    expect(bridge.calls, isNot(contains('setAppInitialized')));
   });
 }

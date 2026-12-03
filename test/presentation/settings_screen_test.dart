@@ -11,7 +11,7 @@ Finder _switchIn(String cardTitle) => find.descendant(
 );
 
 void main() {
-  testWidgets('FR-UI-5 Save appears only for a changed draft and saves', (
+  testWidgets('D04 FR-UI-5 Save appears only for a changed draft and saves', (
     tester,
   ) async {
     final bridge = FakeBridge();
@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Save'), findsNothing);
   });
 
-  testWidgets('immediate start disables Snooze and Skip (Study 6.2)', (
+  testWidgets('D03 immediate start disables Snooze and Skip (Study 6.2)', (
     tester,
   ) async {
     final bridge = FakeBridge(
@@ -80,7 +80,7 @@ void main() {
     expect(find.text('Total silence still mutes sounds.'), findsOneWidget);
   });
 
-  testWidgets('working hours: copy a day to others', (tester) async {
+  testWidgets('D07 working hours: copy a day to others', (tester) async {
     final bridge = FakeBridge();
     await pumpWith(tester, bridge, child: const SettingsScreen());
     await openTab(tester, 'Working Hours');
@@ -137,7 +137,7 @@ void main() {
     expect(find.textContaining('Autostart'), findsOneWidget);
   });
 
-  testWidgets('working hours: enable a day, add and remove ranges', (
+  testWidgets('D07 working hours: enable a day, add and remove ranges', (
     tester,
   ) async {
     final bridge = FakeBridge();

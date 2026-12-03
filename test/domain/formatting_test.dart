@@ -2,7 +2,7 @@ import 'package:blink/domain/formatting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('compactDuration', () {
+  test('A46 compactDuration boundaries 59, 60, 3599, 3600, 3660 s', () {
     expect(compactDuration(59), '<1m');
     expect(compactDuration(60), '1m');
     expect(compactDuration(3599), '59m');

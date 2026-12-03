@@ -61,7 +61,7 @@ void main() {
         const WorkingHoursRange(fromMinutes: 1080, toMinutes: 1110),
       );
     });
-    test('E27 end is capped at 23:59', () {
+    test('A49 E27 end is capped at 23:59', () {
       expect(
         withStart(r, 1425),
         const WorkingHoursRange(fromMinutes: 1425, toMinutes: 1439),
