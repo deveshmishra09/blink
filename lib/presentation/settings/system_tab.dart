@@ -24,6 +24,25 @@ String? manufacturerNote(String manufacturer) =>
       _ => null,
     };
 
+/// Extreme battery savers pause every app the user has not allowed, and
+/// unrestricted battery use does not exempt it; Android offers no way for
+/// an app to add itself.
+String extremeSaverNote(String manufacturer) =>
+    switch (manufacturer.toLowerCase()) {
+      'google' =>
+        'Extreme Battery Saver pauses Blink unless you add it to Essential '
+            'apps in Battery Saver settings.',
+      'samsung' =>
+        'Maximum power saving pauses Blink unless you add it to the apps '
+            'allowed in that mode.',
+      'xiaomi' || 'redmi' || 'poco' =>
+        'Ultra battery saver pauses Blink unless you add it to the apps '
+            'allowed in that mode.',
+      _ =>
+        'An extreme or ultra battery saver pauses Blink unless you add it '
+            'to the apps that mode allows.',
+    };
+
 /// System tab: Start at boot, Status Text, Permissions, Background.
 class SystemTab extends ConsumerWidget {
   const SystemTab({required this.draft, required this.onChanged, super.key});
@@ -36,10 +55,8 @@ class SystemTab extends ConsumerWidget {
     final d = draft;
     final bridge = ref.read(uiBridgeProvider);
     final permissions = ref.watch(permissionsProvider).value;
-    final note = switch (ref.watch(appVersionProvider).value) {
-      final v? => manufacturerNote(v.manufacturer),
-      null => null,
-    };
+    final manufacturer = ref.watch(appVersionProvider).value?.manufacturer;
+    final note = manufacturer == null ? null : manufacturerNote(manufacturer);
     return SettingsTabBody(
       children: [
         SettingsCard(
@@ -112,6 +129,7 @@ class SystemTab extends ConsumerWidget {
                 onFix: bridge.openBatterySettings,
               ),
               if (note != null) Text(note),
+              Text(extremeSaverNote(manufacturer ?? '')),
             ],
           ),
       ],

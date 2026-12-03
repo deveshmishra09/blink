@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
 import '../providers.dart';
+import '../settings/system_tab.dart' show extremeSaverNote;
 
 enum _Step { welcome, notifications, overlay, battery }
 
@@ -70,7 +71,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _Step.battery => (
         'Keep Blink running',
         'Allowing unrestricted battery use lets Blink restart itself if '
-            'your device stops it.',
+            'your device stops it.\n\n'
+            '${extremeSaverNote(ref.watch(appVersionProvider).value?.manufacturer ?? '')}',
         'Open settings',
         bridge.openBatterySettings,
       ),
