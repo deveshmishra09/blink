@@ -287,3 +287,15 @@ abstract class SystemApi {
   /// "home" or "settings", from the intent that opened the activity.
   String initialRoute();
 }
+
+// ---- Overlay engine to its window (OverlayController) ------------------
+
+/// Implemented by OverlayController for the overlay engine (PRD 6.4).
+@HostApi()
+abstract class OverlayHost {
+  /// The command to render now; null when the overlay is closing.
+  OverlayCommand? current();
+
+  /// The exit animation finished; the window can be removed (FR-OVL-7).
+  void closed();
+}
