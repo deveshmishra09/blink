@@ -132,7 +132,7 @@ class _WorkingHoursCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Opacity(
             opacity: active ? 1 : .45,
             child: Column(
@@ -185,11 +185,11 @@ class _DayBar extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          height: 28,
+          height: 20,
           child: Row(
             children: [
               SizedBox(
-                width: 34,
+                width: 38,
                 child: Text(
                   day.label.substring(0, 3),
                   style: BlinkType.caption.copyWith(

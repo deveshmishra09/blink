@@ -178,7 +178,7 @@ Widget _gallery() => Builder(
                 onSelect: (_) {},
                 tabs: const [
                   (icon: Icons.grid_view_rounded, label: 'Home'),
-                  (icon: Icons.calendar_today_outlined, label: 'Schedule'),
+                  (icon: Icons.calendar_today, label: 'Schedule'),
                   (icon: Icons.brush, label: 'Look'),
                   (icon: Icons.settings, label: 'Settings'),
                 ],

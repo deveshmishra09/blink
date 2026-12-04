@@ -1,6 +1,8 @@
 package com.devzshx.blink
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -20,6 +22,7 @@ import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.dart.DartExecutor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -41,6 +44,18 @@ class OverlayController(
   private var removing = false
   private var current: OverlayCommand? = null
   private val forceRemove = Runnable { remove() }
+
+  /** Turning the phone resizes the window to the new screen. */
+  private val rotation =
+    object : ComponentCallbacks {
+      override fun onConfigurationChanged(newConfig: Configuration) {
+        val v = view ?: return
+        val c = current ?: return
+        windows.updateViewLayout(v, params(c))
+      }
+
+      @Deprecated("Deprecated in Java") override fun onLowMemory() = Unit
+    }
 
   val isShowing: Boolean
     get() = view != null
@@ -114,6 +129,7 @@ class OverlayController(
     engine = newEngine
     view = newView
     windows.addView(newView, params(command))
+    context.registerComponentCallbacks(rotation)
     newEngine.lifecycleChannel.appIsResumed()
   }
 
@@ -128,6 +144,7 @@ class OverlayController(
 
   private fun teardown() {
     val e = engine ?: return
+    context.unregisterComponentCallbacks(rotation)
     val messenger = e.dartExecutor.binaryMessenger
     app.hub.detachUi(messenger)
     OverlayHost.setUp(messenger, null)
@@ -139,8 +156,12 @@ class OverlayController(
 
   private fun params(command: OverlayCommand): WindowManager.LayoutParams {
     val density = context.resources.displayMetrics.density
-    fun dp(value: Int) = (value * density).roundToInt()
-    val (screenWidth, statusBar) = screen()
+    val (screenWidth, screenHeight, statusBar) = screen()
+    // The overlay draws in v2-final design pixels: 320 of them span the
+    // shorter side of the screen (as the app does, see layout.dart), so a
+    // window sized in design pixels grows by the same factor.
+    val scale = (min(screenWidth, screenHeight) / density / DESIGN_WIDTH_DP).coerceIn(1f, MAX_SCALE)
+    fun px(design: Int) = (design * scale * density).roundToInt()
     val base =
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -148,17 +169,26 @@ class OverlayController(
     val params =
       when {
         command.kind == OverlayKind.STRIP -> {
-          // A floating pill with the actions under the text (v2-final).
+          // A floating pill with the actions under the text (v2-final):
+          // 10 px from each side, at most 480 px wide. On a landscape
+          // screen it is one row, with the actions beside the text.
+          val landscape = screenWidth > screenHeight
           WindowManager.LayoutParams(
-              min(screenWidth - dp(20), dp(STRIP_WIDTH_DP)),
-              dp(STRIP_HEIGHT_DP),
+              max(
+                px(240),
+                min(
+                  screenWidth - px(20),
+                  px(if (landscape) STRIP_WIDE_WIDTH_DP else STRIP_WIDTH_DP),
+                ),
+              ),
+              px(if (landscape) STRIP_WIDE_HEIGHT_DP else STRIP_HEIGHT_DP),
               WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
               base or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
               PixelFormat.TRANSLUCENT,
             )
             .apply {
               gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-              y = statusBar + dp(16)
+              y = statusBar + px(10)
             }
         }
         command.fullScreen ->
@@ -180,8 +210,8 @@ class OverlayController(
             }
         else ->
           WindowManager.LayoutParams(
-              min(dp(CARD_WIDTH_DP), screenWidth - dp(32)),
-              dp(CARD_HEIGHT_DP),
+              min(px(CARD_WIDTH_DP), screenWidth - px(24)),
+              min(px(CARD_HEIGHT_DP), screenHeight - px(24)),
               WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
               base or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
               PixelFormat.TRANSLUCENT,
@@ -193,18 +223,22 @@ class OverlayController(
   }
 
   /**
-   * Width in pixels and status bar height in pixels. Below API 30 there is
+   * Width, height and status bar height in pixels. Below API 30 there is
    * no public inset query for an overlay window; Android 8 to 10 status
    * bars are the standard 24 dp.
    */
-  private fun screen(): Pair<Int, Int> {
+  private fun screen(): Triple<Int, Int, Int> {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val metrics = windows.currentWindowMetrics
       val top = metrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
-      return metrics.bounds.width() to top
+      return Triple(metrics.bounds.width(), metrics.bounds.height(), top)
     }
     val metrics = context.resources.displayMetrics
-    return metrics.widthPixels to (LEGACY_STATUS_BAR_DP * metrics.density).roundToInt()
+    return Triple(
+      metrics.widthPixels,
+      metrics.heightPixels,
+      (LEGACY_STATUS_BAR_DP * metrics.density).roundToInt(),
+    )
   }
 
   private inner class Host : OverlayHost {
@@ -220,8 +254,12 @@ class OverlayController(
     const val CLOSE_TIMEOUT_MS = 1_500L
     const val STRIP_WIDTH_DP = 480
     const val STRIP_HEIGHT_DP = 136
+    const val STRIP_WIDE_WIDTH_DP = 640
+    const val STRIP_WIDE_HEIGHT_DP = 72
     const val CARD_WIDTH_DP = 500
     const val CARD_HEIGHT_DP = 300
     const val LEGACY_STATUS_BAR_DP = 24
+    const val DESIGN_WIDTH_DP = 320f
+    const val MAX_SCALE = 1.4f
   }
 }

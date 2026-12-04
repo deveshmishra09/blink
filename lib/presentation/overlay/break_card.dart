@@ -42,16 +42,24 @@ class BreakCardOverlay extends StatelessWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: _AnimatedCard(
-              closing: closing,
-              child: BreakCard(
-                session: session,
-                settings: settings,
-                now: now,
-                closing: closing,
-                onPressed: onPressed,
+          // The native window is sized for the card; should it be shorter
+          // (a large font, a short landscape screen), the card shrinks to
+          // fit rather than overflow.
+          child: LayoutBuilder(
+            builder: (context, c) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: c.maxWidth.clamp(0.0, 500.0),
+                child: _AnimatedCard(
+                  closing: closing,
+                  child: BreakCard(
+                    session: session,
+                    settings: settings,
+                    now: now,
+                    closing: closing,
+                    onPressed: onPressed,
+                  ),
+                ),
               ),
             ),
           ),
@@ -140,101 +148,171 @@ class BreakScreen extends StatelessWidget {
       inhale ? cycle * 2 : 2 - cycle * 2,
     );
     final scale = still ? 1.0 : .82 + .18 * eased;
-    return Material(
-      type: MaterialType.transparency,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 40, 22, 24),
-          child: Column(
-            children: [
-              Text(
-                still ? 'Breathe' : (inhale ? 'Breathe in' : 'Breathe out'),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: foreground.withValues(alpha: .6),
-                ),
+    final kicker = Text(
+      still ? 'Breathe' : (inhale ? 'Breathe in' : 'Breathe out'),
+      style: TextStyle(fontSize: 13, color: foreground.withValues(alpha: .6)),
+    );
+    final title = Text(
+      settings.breakTitle,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.w300,
+        letterSpacing: -1,
+        color: foreground,
+      ),
+    );
+    final message = Text(
+      settings.breakMessage,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 15,
+        height: 1.55,
+        color: foreground.withValues(alpha: .72),
+      ),
+    );
+    // The ring at 250 px, or smaller when the screen is short (dynamic).
+    Widget ring(double size) => Semantics(
+      label: 'Time remaining',
+      liveRegion: true,
+      // Announced as minutes so TalkBack speaks once a minute.
+      value: '${(leftMs / 60000).ceil()} minutes',
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _RingPainter(
+            left: 1 - fraction,
+            lit: highlight,
+            tick: foreground.withValues(alpha: .16),
+          ),
+          child: Center(
+            child: Container(
+              width: size * .616 * scale,
+              height: size * .616 * scale,
+              decoration: BoxDecoration(
+                color: highlight,
+                shape: BoxShape.circle,
               ),
-              const SizedBox(height: 6),
-              Text(
-                settings.breakTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: -1,
-                  color: foreground,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Semantics(
-                label: 'Time remaining',
-                liveRegion: true,
-                // Announced as minutes so TalkBack speaks once a minute.
-                value: '${(leftMs / 60000).ceil()} minutes',
-                excludeSemantics: true,
-                child: SizedBox.square(
-                  dimension: 250,
-                  child: CustomPaint(
-                    painter: _RingPainter(
-                      left: 1 - fraction,
-                      lit: highlight,
-                      tick: foreground.withValues(alpha: .16),
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 154 * scale,
-                        height: 154 * scale,
-                        decoration: BoxDecoration(
-                          color: highlight,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: FittedBox(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(
-                              remaining(leftMs),
-                              style: TextStyle(
-                                fontSize: 46,
-                                fontWeight: FontWeight.w300,
-                                letterSpacing: -2,
-                                color: onHighlight,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+              alignment: Alignment.center,
+              child: FittedBox(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    remaining(leftMs),
+                    style: TextStyle(
+                      fontSize: 46,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: -2,
+                      color: onHighlight,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(
-                settings.breakMessage,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.55,
-                  color: foreground.withValues(alpha: .72),
-                ),
-              ),
-              const Spacer(),
-              if (settings.endBreakEnabled)
-                SlideToEnd(
-                  label: fraction < 0.5
-                      ? 'Slide to cancel break'
-                      : 'Slide to end break',
-                  foreground: foreground,
-                  background: background,
-                  enabled: !closing,
-                  onEnd: () => onPressed(OverlayButton.end),
-                ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+    final slide = settings.endBreakEnabled
+        ? SlideToEnd(
+            label: fraction < 0.5
+                ? 'Slide to cancel break'
+                : 'Slide to end break',
+            foreground: foreground,
+            background: background,
+            enabled: !closing,
+            onEnd: () => onPressed(OverlayButton.end),
+          )
+        : null;
+    final size = MediaQuery.sizeOf(context);
+    final landscape = size.width > size.height && size.height < 520;
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: landscape
+            // Landscape (adaptive): the ring on the left at the screen's
+            // height, the words and the slide on the right.
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, c) => Center(
+                          child: ring(
+                            math.min(250, math.min(c.maxWidth, c.maxHeight)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 22),
+                    Expanded(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  children: [
+                                    const SizedBox(height: 8),
+                                    kicker,
+                                    const SizedBox(height: 6),
+                                    title,
+                                    const SizedBox(height: 14),
+                                    message,
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (slide != null) ...[
+                              const SizedBox(height: 12),
+                              slide,
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(22, 40, 22, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              kicker,
+                              const SizedBox(height: 6),
+                              title,
+                              const SizedBox(height: 18),
+                              Flexible(
+                                child: LayoutBuilder(
+                                  builder: (context, c) => ring(
+                                    math.min(
+                                      250,
+                                      math.min(c.maxWidth, c.maxHeight),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              message,
+                            ],
+                          ),
+                        ),
+                        ?slide,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

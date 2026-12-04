@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/settings.dart';
 import '../../domain/status.dart';
 import '../edit.dart';
+import '../layout.dart';
 import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
@@ -154,70 +155,118 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
-        Expanded(
-          child: ListView(
-            controller: TabScroll.of(context),
-            padding: EdgeInsets.fromLTRB(
-              16,
-              0,
-              16,
-              120 + MediaQuery.paddingOf(context).bottom,
-            ),
+        Expanded(child: _content(s, d, view, now)),
+      ],
+    );
+  }
+
+  Widget _content(Status s, Settings d, HomeView view, DateTime now) {
+    final t = context.tokens;
+    final bridge = ref.read(uiBridgeProvider);
+    final title = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
+      child: Semantics(
+        header: true,
+        liveRegion: true,
+        child: Text(
+          view.title,
+          textAlign: TextAlign.center,
+          style: BlinkType.title.copyWith(color: t.text1),
+        ),
+      ),
+    );
+    Widget hero({double? height = 254}) => BlinkCard(
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
-                child: Semantics(
-                  header: true,
-                  liveRegion: true,
-                  child: Text(
-                    view.title,
-                    textAlign: TextAlign.center,
-                    style: BlinkType.title.copyWith(color: t.text1),
-                  ),
-                ),
+              BlinkArc(
+                fraction: view.fraction,
+                value: view.value,
+                caption: view.caption,
+                mode: view.mode,
               ),
-              const _PermissionNote(),
-              BlinkCard(
-                padding: EdgeInsets.zero,
-                child: SizedBox(
-                  height: 254,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      BlinkArc(
-                        fraction: view.fraction,
-                        value: view.value,
-                        caption: view.caption,
-                        mode: view.mode,
-                      ),
-                      Transform.translate(
-                        offset: const Offset(0, -12),
-                        child: _IntervalRow(settings: d, view: view),
-                      ),
-                    ],
-                  ),
-                ),
+              Transform.translate(
+                offset: const Offset(0, -12),
+                child: _IntervalRow(settings: d, view: view),
               ),
-              const SizedBox(height: 10),
-              if (!s.breaksEnabled)
-                BlinkActionPill(
-                  label: 'Enable',
-                  icon: Icons.power_settings_new,
-                  onPressed: bridge.enableBreaks,
-                )
-              else if (s.canStartBreakNow)
-                BlinkActionPill(
-                  label: 'Start break now',
-                  icon: Icons.play_arrow_rounded,
-                  quiet: s.outsideWorkingHours,
-                  onPressed: bridge.startBreakNow,
-                ),
-              const SizedBox(height: 10),
-              _Cards(status: s, settings: d, now: now),
             ],
           ),
         ),
-      ],
+      ),
+    );
+    final action = !s.breaksEnabled
+        ? BlinkActionPill(
+            label: 'Enable',
+            icon: Icons.power_settings_new,
+            onPressed: bridge.enableBreaks,
+          )
+        : s.canStartBreakNow
+        ? BlinkActionPill(
+            label: 'Start break now',
+            icon: Icons.play_arrow_rounded,
+            quiet: s.outsideWorkingHours,
+            onPressed: bridge.startBreakNow,
+          )
+        : null;
+    final cards = _Cards(status: s, settings: d, now: now);
+    final bottom = tabBarClearance(context);
+
+    if (!context.isWide) {
+      return ListView(
+        controller: TabScroll.of(context),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+        children: [
+          title,
+          const _PermissionNote(),
+          hero(),
+          const SizedBox(height: 10),
+          ?action,
+          const SizedBox(height: 10),
+          cards,
+        ],
+      );
+    }
+
+    // Wide (landscape or tablet): the arc holds the left pane at full
+    // height; title, action and cards scroll on the right.
+    final landscape = context.layoutClass == LayoutClass.landscape;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, landscape ? 16 : 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: landscape
+                    ? hero(height: null)
+                    : Column(children: [title, hero(height: 320)]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ListView(
+                  controller: TabScroll.of(context),
+                  padding: EdgeInsets.only(bottom: landscape ? 0 : bottom),
+                  children: [
+                    if (landscape) title,
+                    const _PermissionNote(),
+                    ?action,
+                    const SizedBox(height: 10),
+                    cards,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -464,7 +513,7 @@ class _Cards extends ConsumerWidget {
           ),
         ),
         BlinkBentoCard(
-          icon: Icons.bedtime_outlined,
+          icon: Icons.dark_mode,
           title: 'Smart breaks',
           subtitle: d.idleResetEnabled
               ? 'After ${durationLabel(d.idleResetLengthSeconds)} away'

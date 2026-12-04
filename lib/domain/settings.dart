@@ -2,7 +2,7 @@
 ///
 /// Field names, units, enum wire values and defaults are identical to the
 /// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced`,
-/// `pauseMediaDuringBreaks` and `highlightColor`.
+/// `pauseMediaDuringBreaks`, `highlightColor` and `appTheme`.
 library;
 
 enum NotificationType {
@@ -42,6 +42,16 @@ enum HighlightColor {
   /// The colour itself, and the near-black text drawn on it.
   final int argb;
   final int onArgb;
+}
+
+/// Light or dark app, or the phone's choice.
+enum AppTheme {
+  device('DEVICE'),
+  light('LIGHT'),
+  dark('DARK');
+
+  const AppTheme(this.wire);
+  final String wire;
 }
 
 enum TrayTextMode {
@@ -192,6 +202,7 @@ final class Settings {
     this.playSoundsWhenSilenced = false,
     this.pauseMediaDuringBreaks = false,
     this.highlightColor = HighlightColor.sage,
+    this.appTheme = AppTheme.device,
     this.breakTitle = 'Time for a break.',
     this.breakMessage = 'Rest your eyes.\nStretch your legs.\nBreathe. Relax.',
     this.backgroundColor = '#141414',
@@ -226,6 +237,7 @@ final class Settings {
   /// resume after it.
   final bool pauseMediaDuringBreaks;
   final HighlightColor highlightColor;
+  final AppTheme appTheme;
   final String breakTitle;
   final String breakMessage;
   final String backgroundColor;
@@ -264,6 +276,7 @@ final class Settings {
     bool? playSoundsWhenSilenced,
     bool? pauseMediaDuringBreaks,
     HighlightColor? highlightColor,
+    AppTheme? appTheme,
     String? breakTitle,
     String? breakMessage,
     String? backgroundColor,
@@ -297,6 +310,7 @@ final class Settings {
     pauseMediaDuringBreaks:
         pauseMediaDuringBreaks ?? this.pauseMediaDuringBreaks,
     highlightColor: highlightColor ?? this.highlightColor,
+    appTheme: appTheme ?? this.appTheme,
     breakTitle: breakTitle ?? this.breakTitle,
     breakMessage: breakMessage ?? this.breakMessage,
     backgroundColor: backgroundColor ?? this.backgroundColor,
@@ -333,6 +347,7 @@ final class Settings {
     'playSoundsWhenSilenced': playSoundsWhenSilenced,
     'pauseMediaDuringBreaks': pauseMediaDuringBreaks,
     'highlightColor': highlightColor.wire,
+    'appTheme': appTheme.wire,
     'breakTitle': breakTitle,
     'breakMessage': breakMessage,
     'backgroundColor': backgroundColor,
@@ -479,6 +494,11 @@ final class Settings {
         d.highlightColor,
         (v) => _byWire(HighlightColor.values, v, (e) => e.wire),
       ),
+      appTheme: read(
+        'appTheme',
+        d.appTheme,
+        (v) => _byWire(AppTheme.values, v, (e) => e.wire),
+      ),
       breakTitle: read(
         'breakTitle',
         d.breakTitle,
@@ -536,6 +556,7 @@ final class Settings {
         other.playSoundsWhenSilenced == playSoundsWhenSilenced &&
         other.pauseMediaDuringBreaks == pauseMediaDuringBreaks &&
         other.highlightColor == highlightColor &&
+        other.appTheme == appTheme &&
         other.breakTitle == breakTitle &&
         other.breakMessage == breakMessage &&
         other.backgroundColor == backgroundColor &&
@@ -569,6 +590,7 @@ final class Settings {
     playSoundsWhenSilenced,
     pauseMediaDuringBreaks,
     highlightColor,
+    appTheme,
     breakTitle,
     breakMessage,
     backgroundColor,

@@ -1,8 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/settings.dart';
-
+import 'layout.dart';
 import 'onboarding/onboarding_screen.dart';
 import 'providers.dart';
 import 'shell.dart';
@@ -49,13 +50,26 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
   @override
   Widget build(BuildContext context) {
     final initialized = ref.watch(appInitializedProvider);
-    final highlight =
-        ref.watch(savedSettingsProvider).value?.highlightColor ??
-        HighlightColor.sage;
+    final settings = ref.watch(savedSettingsProvider).value;
+    final highlight = settings?.highlightColor ?? HighlightColor.sage;
     return MaterialApp(
       title: 'Blink',
       theme: blinkTheme(Brightness.light, highlight: highlight),
       darkTheme: blinkTheme(Brightness.dark, highlight: highlight),
+      themeMode: switch (settings?.appTheme ?? AppTheme.device) {
+        AppTheme.device => ThemeMode.system,
+        AppTheme.light => ThemeMode.light,
+        AppTheme.dark => ThemeMode.dark,
+      },
+      // Design pixels: 320 fill the phone's width, as in v2-final.
+      // Status bar icons follow the app's theme, not the phone's, when a
+      // light or dark theme is chosen in Settings.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: DesignScale(child: child!),
+      ),
       home: initialized.when(
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),

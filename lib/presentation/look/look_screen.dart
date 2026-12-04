@@ -93,9 +93,7 @@ class LookScreen extends ConsumerWidget {
             children: [
               Text('Colours', style: BlinkType.label.copyWith(color: t.text1)),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              _SwatchRow(
                 children: [
                   for (final (name, b, f) in colourSets)
                     _Swatch(
@@ -182,18 +180,20 @@ class LookScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (final e in soundLabels.entries)
-                    _Scene(
-                      icon: _soundIcons[e.key]!,
-                      label: e.value,
-                      on: d.soundType == e.key,
-                      onTap: () {
-                        ref.editSettings((s) => s.copyWith(soundType: e.key));
-                        if (e.key != SoundType.none) {
-                          ref
-                              .read(uiBridgeProvider)
-                              .previewSound(e.key, d.breakSoundVolume);
-                        }
-                      },
+                    Expanded(
+                      child: _Scene(
+                        icon: _soundIcons[e.key]!,
+                        label: e.value,
+                        on: d.soundType == e.key,
+                        onTap: () {
+                          ref.editSettings((s) => s.copyWith(soundType: e.key));
+                          if (e.key != SoundType.none) {
+                            ref
+                                .read(uiBridgeProvider)
+                                .previewSound(e.key, d.breakSoundVolume);
+                          }
+                        },
+                      ),
                     ),
                 ],
               ),
@@ -327,7 +327,7 @@ class _Preview extends StatelessWidget {
             ),
             Positioned(
               left: 0,
-              bottom: 10,
+              bottom: 6,
               width: 120,
               height: 4,
               child: ClipRRect(
@@ -345,7 +345,7 @@ class _Preview extends StatelessWidget {
             ),
             Positioned(
               right: 0,
-              bottom: 0,
+              bottom: -4,
               child: Text(
                 countdown(Duration(seconds: settings.breakLengthSeconds)),
                 style: BlinkType.display.copyWith(
@@ -362,6 +362,36 @@ class _Preview extends StatelessWidget {
   }
 }
 
+/// One row of swatches (`.swatches`): 40 px circles 8 apart, shrinking
+/// together when the card is narrower than the row.
+class _SwatchRow extends StatelessWidget {
+  const _SwatchRow({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final n = children.length;
+      final size = ((c.maxWidth - 8 * (n - 1)) / n).clamp(24.0, 40.0);
+      return Padding(
+        // Room for the selection ring, which draws outside the circle.
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              SizedBox.square(dimension: size, child: children[i]),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// A colour set (`.swatches i`): a circle with a hairline inside; the
+/// chosen one gets a 2 px ring in text colour, 2 px out.
 class _Swatch extends StatelessWidget {
   const _Swatch({
     required this.color,
@@ -387,26 +417,25 @@ class _Swatch extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          width: 48,
-          height: 48,
-          padding: const EdgeInsets.all(2),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           decoration: BoxDecoration(
+            color: color,
             shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? t.text1 : Colors.transparent,
-              width: 2,
-            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(color: t.text1, spreadRadius: 4),
+                    BoxShadow(color: t.page, spreadRadius: 2),
+                  ]
+                : const [],
           ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: t.lineStrong),
-            ),
-            child: icon == null ? null : Icon(icon, size: 20, color: t.text1),
+          foregroundDecoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: t.lineStrong),
           ),
+          child: icon == null ? null : Icon(icon, size: 20, color: t.text1),
         ),
       ),
     );
@@ -442,8 +471,8 @@ class _Scene extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 160),
-              width: 46,
-              height: 46,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: on ? t.solid : t.raised,

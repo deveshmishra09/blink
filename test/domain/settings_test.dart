@@ -92,6 +92,19 @@ void main() {
     expect(reported, hasLength(1));
   });
 
+  test('app theme round-trips and falls back to the device theme', () {
+    expect(Settings.defaults.appTheme, AppTheme.device);
+    final dark = Settings.defaults.copyWith(appTheme: AppTheme.dark);
+    expect(dark.toJson()['appTheme'], 'DARK');
+    expect(Settings.fromJson(dark.toJson()), dark);
+    final reported = <String>[];
+    final bad = Settings.fromJson({
+      'appTheme': 'SEPIA',
+    }, onInvalid: reported.add);
+    expect(bad.appTheme, AppTheme.device);
+    expect(reported, hasLength(1));
+  });
+
   test('colours are normalised to lower case', () {
     expect(Settings.fromJson({'textColor': '#FFAA00'}).textColor, '#ffaa00');
   });

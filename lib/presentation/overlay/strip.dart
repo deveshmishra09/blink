@@ -38,35 +38,133 @@ class BreakStrip extends StatelessWidget {
         ? ((elapsedMs - graceMs) / (totalMs - graceMs)).clamp(0.0, 1.0)
         : 0.0;
 
-    Widget button(String label, OverlayButton b, {bool main = false}) =>
-        Expanded(
-          child: Semantics(
-            container: true,
-            button: true,
-            enabled: !closing,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: closing ? null : () => onPressed(b),
-              child: Container(
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: main ? foreground : foreground.withValues(alpha: .09),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: main ? FontWeight.w500 : FontWeight.w400,
-                    color: main ? background : foreground,
-                  ),
-                ),
+    // Landscape (adaptive): the native window is one row high, so the
+    // actions sit beside the text instead of under it.
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height * 5;
+
+    Widget button(String label, OverlayButton b, {bool main = false}) {
+      final pill = Semantics(
+        container: true,
+        button: true,
+        enabled: !closing,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: closing ? null : () => onPressed(b),
+          child: Container(
+            height: 42,
+            constraints: wide
+                ? const BoxConstraints(minWidth: 92)
+                : const BoxConstraints(),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: main ? foreground : foreground.withValues(alpha: .09),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: main ? FontWeight.w500 : FontWeight.w400,
+                color: main ? background : foreground,
               ),
             ),
           ),
-        );
+        ),
+      );
+      return wide ? pill : Expanded(child: pill);
+    }
 
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(2, 2, 4, 0),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: highlight, shape: BoxShape.circle),
+            child: Icon(Icons.visibility, size: 22, color: onHighlight),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  countdown
+                      ? 'Break starting in ${secondsLeft}s...'
+                      : 'Start your break when ready...',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: foreground,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  sinceLastBreak(session.timeSinceLastBreakSeconds),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: foreground.withValues(alpha: .6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final actions = <Widget>[
+      button('Start', OverlayButton.start, main: true),
+      if (session.showSnooze) ...[
+        const SizedBox(width: 8),
+        button('Snooze', OverlayButton.snooze),
+      ],
+      if (session.showSkip) ...[
+        const SizedBox(width: 8),
+        button('Skip', OverlayButton.skip),
+      ],
+    ];
+
+    // The native window is sized for the strip; should it be shorter (a
+    // large font), the strip shrinks to fit rather than overflow.
+    return LayoutBuilder(
+      builder: (context, c) => Align(
+        alignment: Alignment.topCenter,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: c.maxWidth,
+            child: _strip(
+              header,
+              actions,
+              wide,
+              background,
+              foreground,
+              highlight,
+              fill,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _strip(
+    Widget header,
+    List<Widget> actions,
+    bool wide,
+    Color background,
+    Color foreground,
+    Color highlight,
+    double fill,
+  ) {
     return Align(
       alignment: Alignment.topCenter,
       child: _Entrance(
@@ -79,76 +177,23 @@ class BreakStrip extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 2, 4, 0),
-                      child: Row(
+                child: wide
+                    ? Row(
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: highlight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.visibility,
-                              size: 22,
-                              color: onHighlight,
-                            ),
-                          ),
+                          Expanded(child: header),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  countdown
-                                      ? 'Break starting in ${secondsLeft}s...'
-                                      : 'Start your break when ready...',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                    color: foreground,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  sinceLastBreak(
-                                    session.timeSinceLastBreakSeconds,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: foreground.withValues(alpha: .6),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          ...actions,
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          header,
+                          const SizedBox(height: 12),
+                          Row(children: actions),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        button('Start', OverlayButton.start, main: true),
-                        if (session.showSnooze) ...[
-                          const SizedBox(width: 8),
-                          button('Snooze', OverlayButton.snooze),
-                        ],
-                        if (session.showSkip) ...[
-                          const SizedBox(width: 8),
-                          button('Skip', OverlayButton.skip),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
               ),
               Positioned(
                 left: 0,

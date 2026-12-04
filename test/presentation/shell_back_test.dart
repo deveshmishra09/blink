@@ -9,9 +9,7 @@ void main() {
   ) async {
     await pumpWith(
       tester,
-      FakeBridge(
-        saved: Settings.defaults.copyWith(workingHoursEnabled: true),
-      ),
+      FakeBridge(saved: Settings.defaults.copyWith(workingHoursEnabled: true)),
     );
     await tester.tap(find.bySemanticsLabel('Schedule'));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
+import '../layout.dart';
 import '../providers.dart';
 import '../settings/battery_notes.dart';
 import '../theme.dart';
@@ -100,115 +101,134 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _Step.notifications => 'Skip',
       _ => 'Next',
     };
+    final hero = Container(
+      decoration: BoxDecoration(
+        color: t.tile,
+        borderRadius: BorderRadius.circular(34),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(16),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: icon == null
+            ? const BlinkArc(
+                fraction: 34 / 55,
+                value: '28:00',
+                caption: 'until your next break',
+                size: 230,
+              )
+            : Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _step == _Step.ready ? t.highlight : t.raised,
+                ),
+                child: Icon(
+                  icon,
+                  size: 64,
+                  color: _step == _Step.ready ? t.onHighlight : t.text1,
+                ),
+              ),
+      ),
+    );
+    final copy = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 22, 8, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: BlinkType.pageTitle.copyWith(fontSize: 32, color: t.text1),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: BlinkType.body.copyWith(height: 1.5, color: t.text2),
+          ),
+        ],
+      ),
+    );
+    final steps = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
+      child: Row(
+        children: [
+          for (final s in _Step.values) ...[
+            if (s.index > 0) const SizedBox(width: 5),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: s.index <= _step.index ? t.solid : t.lineStrong,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    final actions = <Widget>[
+      BlinkActionPill(
+        label: action,
+        icon: Icons.arrow_forward,
+        onPressed: onAction,
+      ),
+      if (quiet != null)
+        TextButton(
+          onPressed: _advance,
+          style: TextButton.styleFrom(
+            foregroundColor: t.text2,
+            minimumSize: const Size.fromHeight(48),
+          ),
+          child: Text(quiet),
+        ),
+    ];
+    final landscape = context.layoutClass == LayoutClass.landscape;
     return PopScope(
       canPop: false,
       child: Scaffold(
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: BoxConstraints(maxWidth: landscape ? 900 : 480),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: t.tile,
-                          borderRadius: BorderRadius.circular(34),
-                        ),
-                        alignment: Alignment.center,
-                        child: icon == null
-                            ? const BlinkArc(
-                                fraction: 34 / 55,
-                                value: '28:00',
-                                caption: 'until your next break',
-                                size: 230,
-                              )
-                            : Container(
-                                width: 150,
-                                height: 150,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _step == _Step.ready
-                                      ? t.highlight
-                                      : t.raised,
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: 64,
-                                  color: _step == _Step.ready
-                                      ? t.onHighlight
-                                      : t.text1,
-                                ),
-                              ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 22, 8, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                padding: EdgeInsets.fromLTRB(16, 12, 16, landscape ? 12 : 24),
+                child: landscape
+                    // Landscape (adaptive): the picture on the left, the
+                    // words and the action on the right.
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              title,
-                              style: BlinkType.pageTitle.copyWith(
-                                fontSize: 32,
-                                color: t.text1,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            body,
-                            style: BlinkType.body.copyWith(
-                              height: 1.5,
-                              color: t.text2,
+                          Expanded(child: hero),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: SingleChildScrollView(child: copy),
+                                ),
+                                steps,
+                                ...actions,
+                              ],
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-                      child: Row(
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final s in _Step.values) ...[
-                            if (s.index > 0) const SizedBox(width: 5),
-                            Expanded(
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(4),
-                                  color: s.index <= _step.index
-                                      ? t.solid
-                                      : t.lineStrong,
-                                ),
-                              ),
-                            ),
-                          ],
+                          Expanded(child: hero),
+                          copy,
+                          steps,
+                          ...actions,
                         ],
                       ),
-                    ),
-                    BlinkActionPill(
-                      label: action,
-                      icon: Icons.arrow_forward,
-                      onPressed: onAction,
-                    ),
-                    if (quiet != null)
-                      TextButton(
-                        onPressed: _advance,
-                        style: TextButton.styleFrom(
-                          foregroundColor: t.text2,
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: Text(quiet),
-                      ),
-                  ],
-                ),
               ),
             ),
           ),

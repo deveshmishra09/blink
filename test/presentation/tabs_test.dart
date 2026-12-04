@@ -230,6 +230,17 @@ void main() {
   });
 
   group('Settings', () {
+    testWidgets('theme: Light, Device or Dark applies at once', (tester) async {
+      final bridge = await show(tester, const SettingsScreen());
+      await reveal(tester, find.text('Dark'));
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(bridge.saved.appTheme, AppTheme.dark);
+      await tester.tap(find.text('Light'));
+      await tester.pumpAndSettle();
+      expect(bridge.saved.appTheme, AppTheme.light);
+    });
+
     testWidgets('D01 behaviour, highlight and phone rows', (tester) async {
       await show(tester, const SettingsScreen());
       for (final t in [

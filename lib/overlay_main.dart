@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'platform/overlay_bridge.dart';
+import 'presentation/layout.dart';
 import 'presentation/overlay/overlay_screen.dart';
 import 'presentation/theme.dart';
 
@@ -24,8 +25,13 @@ class OverlayApp extends StatelessWidget {
     color: Colors.transparent,
     theme: blinkTheme(Brightness.dark),
     // Text grows with the system scale up to 1.3 (FR-OVL-11).
-    builder: (context, child) =>
-        MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
+    builder: (context, child) => DesignScale(
+      fromDisplay: true,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: child!,
+      ),
+    ),
     home: Material(
       type: MaterialType.transparency,
       child: OverlayScreen(bridge: bridge, clock: clock),

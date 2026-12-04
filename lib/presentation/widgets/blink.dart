@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../vendor/portal_labs/discrete_tabs/discrete_tabs.dart';
 import '../theme.dart';
 
 const _press = Duration(milliseconds: 120);
@@ -71,7 +72,8 @@ class _BlinkPressableState extends State<BlinkPressable> {
   }
 }
 
-/// The reference toggle: a 52 x 30 pill with a solid 24 dp knob.
+/// The reference toggle (`.tg`): a 52 x 30 pill with an inset hairline and
+/// a 24 px knob that slides 22 px.
 class BlinkToggle extends StatelessWidget {
   const BlinkToggle({
     super.key,
@@ -111,29 +113,31 @@ class BlinkToggle extends StatelessWidget {
                 HapticFeedback.selectionClick();
                 onChanged!(!value);
               },
-        child: Padding(
-          // 48 dp target around the 30 dp pill.
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Opacity(
-            opacity: onChanged == null ? .45 : 1,
-            child: AnimatedContainer(
-              duration: _state,
+        child: Opacity(
+          opacity: onChanged == null ? .45 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            width: 52,
+            height: 30,
+            decoration: BoxDecoration(
+              color: track,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: t.line),
+            ),
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
-              width: 52,
-              height: 30,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: track,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: t.line),
-              ),
-              child: AnimatedAlign(
-                duration: _state,
-                curve: Curves.easeOut,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 22,
-                  height: 22,
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 24,
+                  height: 24,
                   decoration: BoxDecoration(
                     color: knob,
                     shape: BoxShape.circle,
@@ -157,7 +161,7 @@ class BlinkToggle extends StatelessWidget {
 
 enum BlinkCircleStyle { raised, solid, ghost, highlight }
 
-/// A round icon button (44 dp by default; its hit area is at least 48 dp).
+/// A round icon button (`.cbtn`): 44 px, a 20 px icon.
 class BlinkCircleButton extends StatelessWidget {
   const BlinkCircleButton({
     super.key,
@@ -191,25 +195,20 @@ class BlinkCircleButton extends StatelessWidget {
       child: BlinkPressable(
         onTap: onPressed,
         semanticLabel: label,
-        child: SizedBox.square(
-          dimension: math.max(size, 48),
-          child: Center(
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: bg,
-                shape: BoxShape.circle,
-                border: style == BlinkCircleStyle.ghost
-                    ? Border.all(color: t.lineStrong)
-                    : null,
-              ),
-              child: Icon(
-                icon,
-                size: iconSize,
-                color: onPressed == null ? fg.withValues(alpha: .4) : fg,
-              ),
-            ),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: bg,
+            shape: BoxShape.circle,
+            border: style == BlinkCircleStyle.ghost
+                ? Border.all(color: t.lineStrong)
+                : null,
+          ),
+          child: Icon(
+            icon,
+            size: iconSize,
+            color: onPressed == null ? fg.withValues(alpha: .4) : fg,
           ),
         ),
       ),
@@ -313,8 +312,17 @@ class BlinkBentoCard extends StatelessWidget {
                     color: highlighted ? t.onHighlight : t.text1,
                   ),
                 ),
-                const Spacer(),
-                ?trailing,
+                // Shrinks only when the card is too narrow for it.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topRight,
+                      child: trailing ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
               ],
             ),
             Column(
@@ -347,7 +355,8 @@ class BlinkBentoCard extends StatelessWidget {
   }
 }
 
-/// The solid action pill: label left, a 46 dp highlight knob right.
+/// The solid action (`.cta`): 60 px pill, label left, a 46 px highlight
+/// knob right.
 class BlinkActionPill extends StatelessWidget {
   const BlinkActionPill({
     super.key,
@@ -376,7 +385,7 @@ class BlinkActionPill extends StatelessWidget {
         opacity: onPressed == null ? .45 : 1,
         child: Container(
           height: 60,
-          padding: const EdgeInsets.fromLTRB(24, 0, 7, 0),
+          padding: const EdgeInsets.fromLTRB(24, 0, 8, 0),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(999),
@@ -391,6 +400,7 @@ class BlinkActionPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 10),
               Container(
                 width: 46,
                 height: 46,
@@ -400,7 +410,7 @@ class BlinkActionPill extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: 22,
+                  size: 20,
                   color: quiet ? t.text1 : t.onHighlight,
                 ),
               ),
@@ -412,7 +422,8 @@ class BlinkActionPill extends StatelessWidget {
   }
 }
 
-/// A segmented pill; the selected segment is raised.
+/// A segmented pill (`.seg`): 4 px inset, 38 px segments; the selected
+/// one is raised.
 class BlinkSegmented<T> extends StatelessWidget {
   const BlinkSegmented({
     super.key,
@@ -448,7 +459,7 @@ class BlinkSegmented<T> extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOut,
-                    height: 40,
+                    height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: v == value ? t.raised : Colors.transparent,
@@ -465,6 +476,8 @@ class BlinkSegmented<T> extends StatelessWidget {
                     ),
                     child: Text(
                       label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: v == value
@@ -483,7 +496,8 @@ class BlinkSegmented<T> extends StatelessWidget {
   }
 }
 
-/// A setpoint card: a label, a big value with its unit, and − / + circles.
+/// A setpoint card (`.value-card`): label, a 30 px value with its unit,
+/// then − and + circles, 10 px apart.
 class BlinkValueCard extends StatelessWidget {
   const BlinkValueCard({
     super.key,
@@ -521,13 +535,19 @@ class BlinkValueCard extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: BlinkType.caption.copyWith(color: t.text2),
+                      style: BlinkType.caption.copyWith(
+                        fontSize: 12.5,
+                        color: t.text2,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text.rich(
                       TextSpan(
                         text: value,
                         style: BlinkType.value.copyWith(
                           fontSize: 30,
+                          letterSpacing: -1.05,
+                          height: 1.1,
                           color: t.text1,
                         ),
                         children: [
@@ -546,11 +566,13 @@ class BlinkValueCard extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 10),
             BlinkCircleButton(
               icon: Icons.remove,
               label: 'Decrease $label',
               onPressed: enabled ? onMinus : null,
             ),
+            const SizedBox(width: 10),
             BlinkCircleButton(
               icon: Icons.add,
               label: 'Increase $label',
@@ -566,24 +588,30 @@ class BlinkValueCard extends StatelessWidget {
 /// One tab of [BlinkTabBar].
 typedef BlinkTab = ({IconData icon, String label});
 
-/// The floating full-width tab bar: four equal tabs, the active one solid.
+/// The floating tab bar (`.tabbar`): 60 px, 6 px inset, the selected tab
+/// a solid pill. The tabs are portal_labs' Discrete Tabs: the selected one
+/// bounces open to show its label. [vertical] stands the bar on its side
+/// as an icon-only rail for landscape (adaptive).
 class BlinkTabBar extends StatelessWidget {
   const BlinkTabBar({
     super.key,
     required this.tabs,
     required this.index,
     required this.onSelect,
+    this.vertical = false,
   });
 
   final List<BlinkTab> tabs;
   final int index;
   final ValueChanged<int> onSelect;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Container(
-      height: 60,
+      height: vertical ? null : 60,
+      width: vertical ? 60 : null,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
@@ -592,35 +620,33 @@ class BlinkTabBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         boxShadow: t.floatShadow,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < tabs.length; i++)
-            Expanded(
-              child: Semantics(
-                container: true,
-                selected: i == index,
-                button: true,
-                label: tabs[i].label,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onSelect(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      color: i == index ? t.solid : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Icon(
-                      tabs[i].icon,
-                      size: 22,
-                      color: i == index ? t.onSolid : t.text2,
-                    ),
-                  ),
-                ),
-              ),
+      child: DiscreteTabs(
+        tabs: [
+          for (final tab in tabs)
+            DiscreteTab(
+              label: tab.label,
+              icon: tab.icon,
+              activeColor: t.onSolid,
             ),
         ],
+        currentIndex: index,
+        onSelect: onSelect,
+        fill: true,
+        spacing: 4,
+        axis: vertical ? Axis.vertical : Axis.horizontal,
+        style: DiscreteTabsStyle(
+          backgroundColor: Colors.transparent,
+          activeBackgroundColor: t.solid,
+          inactiveIconColor: t.text2,
+          extent: 48,
+          iconSize: 21,
+          padding: 14,
+          labelStyle: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.1,
+          ),
+        ),
       ),
     );
   }
@@ -652,8 +678,9 @@ class BlinkList extends StatelessWidget {
   }
 }
 
-/// A list row: optional icon well, title and sub-line, a trailing control
-/// (a chevron when tappable and nothing else is given).
+/// A list row (`.li`): 12 / 14 padding, at least 58 px, a 38 px icon well,
+/// a 14.5 px title over a 12 px sub-line, a trailing control (an 18 px
+/// chevron when tappable and nothing else is given).
 class BlinkListRow extends StatelessWidget {
   const BlinkListRow({
     super.key,
@@ -675,10 +702,10 @@ class BlinkListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 58),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             if (icon != null) ...[
@@ -702,21 +729,25 @@ class BlinkListRow extends StatelessWidget {
                     title,
                     style: BlinkType.body.copyWith(
                       fontSize: 14.5,
+                      height: 1.3,
                       color: t.text1,
                     ),
                   ),
                   if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: BlinkType.caption.copyWith(color: t.text2),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        subtitle!,
+                        style: BlinkType.caption.copyWith(color: t.text2),
+                      ),
                     ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             trailing ??
                 (onTap != null
-                    ? Icon(Icons.chevron_right, size: 20, color: t.text3)
+                    ? Icon(Icons.chevron_right, size: 18, color: t.text3)
                     : const SizedBox.shrink()),
           ],
         ),
@@ -726,7 +757,7 @@ class BlinkListRow extends StatelessWidget {
       opacity: enabled ? 1 : .45,
       child: onTap == null || !enabled
           ? row
-          : InkWell(onTap: onTap, child: row),
+          : InkWell(onTap: onTap, highlightColor: t.sunk, child: row),
     );
   }
 }
@@ -863,8 +894,9 @@ class _RingThumb extends SliderComponentShape {
   }
 }
 
-/// Opens a Blink sheet: page colour, 32 radius, drag handle, a title and an
-/// optional line under it.
+/// Opens a Blink sheet (`.sheet`): page colour, 32 px top corners, the
+/// 36 x 4 handle, a 22 px title and an optional 13 px line under it. On
+/// wide screens it keeps a phone's width (responsive).
 Future<T?> showBlinkSheet<T>(
   BuildContext context, {
   required String title,
@@ -877,33 +909,57 @@ Future<T?> showBlinkSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
+    showDragHandle: false,
+    constraints: const BoxConstraints(maxWidth: 420),
     builder: (context) {
       final t = context.tokens;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                title,
-                textAlign: centerTitle ? TextAlign.center : TextAlign.start,
-                style: BlinkType.heading.copyWith(color: t.text1),
-              ),
-            ),
-            if (message != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                child: Text(
-                  message,
-                  style: BlinkType.body.copyWith(fontSize: 13, color: t.text2),
+      return SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            10,
+            16,
+            30 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+                  decoration: BoxDecoration(
+                    color: t.text3.withValues(alpha: t.text3.a * .6),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            const SizedBox(height: 14),
-            builder(context),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                child: Text(
+                  title,
+                  textAlign: centerTitle ? TextAlign.center : TextAlign.start,
+                  style: BlinkType.heading.copyWith(color: t.text1),
+                ),
+              ),
+              if (message != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                  child: Text(
+                    message,
+                    style: BlinkType.body.copyWith(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: t.text2,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              builder(context),
+            ],
+          ),
         ),
       );
     },
@@ -1040,7 +1096,7 @@ class BlinkArc extends StatelessWidget {
                   caption,
                   style: BlinkType.caption.copyWith(
                     color: t.text2,
-                    fontSize: 7.5 * scale + 1.5,
+                    fontSize: 12.5 * 176 / 300 * scale,
                   ),
                 ),
               ],
@@ -1149,7 +1205,8 @@ class BlinkSolidButton extends StatelessWidget {
   }
 }
 
-/// A chip: 36 dp pill, solid when it is the main choice.
+/// A chip (`.chip`): 36 px pill, 14 px sides, solid when it is the main
+/// choice.
 class BlinkChip extends StatelessWidget {
   const BlinkChip({
     super.key,
@@ -1174,8 +1231,8 @@ class BlinkChip extends StatelessWidget {
       child: Opacity(
         opacity: onTap == null ? .45 : 1,
         child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: solid ? t.solid : t.tile,
             borderRadius: BorderRadius.circular(999),
@@ -1184,7 +1241,7 @@ class BlinkChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 18, color: fg),
+                Icon(icon, size: 16, color: fg),
                 const SizedBox(width: 6),
               ],
               Text(

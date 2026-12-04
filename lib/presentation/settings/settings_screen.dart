@@ -109,7 +109,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             BlinkListRow(
-              icon: Icons.bedtime_outlined,
+              icon: Icons.dark_mode,
               title: 'Smart breaks',
               subtitle: d.idleResetEnabled
                   ? 'After ${durationLabel(d.idleResetLengthSeconds)} away'
@@ -141,6 +141,28 @@ class SettingsScreen extends ConsumerWidget {
                       onTap: () => edit((s) => s.copyWith(highlightColor: h)),
                     ),
                 ],
+              ),
+            ],
+          ),
+        ),
+        BlinkCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Theme', style: BlinkType.label.copyWith(color: t.text1)),
+              Text(
+                'Light, dark, or as your phone is set',
+                style: BlinkType.caption.copyWith(color: t.text2),
+              ),
+              const SizedBox(height: 12),
+              BlinkSegmented<AppTheme>(
+                options: const [
+                  (AppTheme.light, 'Light'),
+                  (AppTheme.device, 'Device'),
+                  (AppTheme.dark, 'Dark'),
+                ],
+                value: d.appTheme,
+                onChanged: (v) => edit((s) => s.copyWith(appTheme: v)),
               ),
             ],
           ),

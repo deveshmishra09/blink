@@ -2,6 +2,7 @@ import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
 import 'package:blink/presentation/widgets/blink.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fake_bridge.dart';
 
@@ -172,7 +173,7 @@ void main() {
     // Re-tapping the active tab returns to its root; Back pops first.
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Highlight'), findsOneWidget);
+    expect(find.text('Highlight', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a break in progress is shown once, without Start', (
@@ -203,6 +204,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings imported'), findsOneWidget);
     await tester.tap(find.text('Export settings'));
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Share logs')),
+      alignment: .5,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share logs'));
     bridge.fileResult = null;
@@ -246,6 +252,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Breaks that fit your day'), findsOneWidget);
     expect(bridge.calls, isNot(contains('setAppInitialized')));
+  });
+  testWidgets('landscape: the tab bar stands as a rail, Home in two panes', (
+    tester,
+  ) async {
+    final bridge = FakeBridge();
+    await pumpWith(tester, bridge);
+    tester.view.physicalSize = const Size(2400, 1080);
+    await tester.pumpAndSettle();
+    final bar = tester.widget<BlinkTabBar>(find.byType(BlinkTabBar));
+    expect(bar.vertical, isTrue);
+    expect(find.text('Start break now'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+    expect(find.text('Highlight'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 
