@@ -61,11 +61,15 @@ class BreakCardOverlay extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // The break page is solid in the break colour (v2-final): text
-        // drawn straight on a see-through backdrop is unreadable over
-        // busy apps. It fades after the content on close (300 ms delay).
+        // The break page in the break colour (v2-final). The backdrop
+        // opacity setting lets a little of the app show through, never so
+        // much that the text stops being readable. It fades after the
+        // content on close (300 ms delay).
         TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: closing ? 0 : 1),
+          tween: Tween(
+            begin: 0,
+            end: closing ? 0 : breakPageAlpha(settings.backdropOpacity),
+          ),
           duration: const Duration(milliseconds: 500),
           curve: closing ? const Interval(0.6, 1) : Curves.linear,
           builder: (context, opacity, _) =>
@@ -85,6 +89,11 @@ class BreakCardOverlay extends StatelessWidget {
     );
   }
 }
+
+/// Page opacity of the full-screen break for a backdrop opacity setting:
+/// the setting's 20 to 100 percent maps to 85 to 100 percent.
+double breakPageAlpha(double backdropOpacity) =>
+    .85 + .15 * ((backdropOpacity - .2) / .8).clamp(0.0, 1.0);
 
 /// Progress of the break at [now]: (fraction done, milliseconds left).
 (double, int) breakProgress(BreakSession session, DateTime now) {

@@ -184,6 +184,12 @@ void main() {
     expect(find.text('Time for a break.'), findsNothing);
   });
 
+  test('backdrop opacity sets the break page between 85 and 100 percent', () {
+    expect(breakPageAlpha(.2), closeTo(.85, 1e-9));
+    expect(breakPageAlpha(.7), closeTo(.94375, 1e-9));
+    expect(breakPageAlpha(1), closeTo(1, 1e-9));
+  });
+
   test('backdrop colour scales each channel by 0.3', () {
     final c = backdropColor(const Color(0xFF16A085));
     expect((c.r * 255).round(), (0x16 * 0.3).round());
