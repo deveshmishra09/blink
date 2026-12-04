@@ -26,6 +26,19 @@ final class SavedSettings extends AsyncNotifier<Settings> {
     await bridge.saveSettings(settings);
     state = AsyncData(await bridge.settings());
   }
+
+  Future<void> _queue = Future.value();
+
+  /// Instant apply: shows [settings] at once, then saves in order behind
+  /// any earlier edit. The engine's validated copy replaces it when done.
+  Future<void> apply(Settings settings) {
+    state = AsyncData(settings);
+    return _queue = _queue.catchError((Object _) {}).then((_) async {
+      final bridge = ref.read(uiBridgeProvider);
+      await bridge.saveSettings(settings);
+      if (state.value == settings) state = AsyncData(await bridge.settings());
+    });
+  }
 }
 
 /// Current status, then every change the engine publishes.

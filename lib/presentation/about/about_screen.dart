@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../providers.dart';
+import '../shell.dart';
+import '../theme.dart';
+import '../widgets/blink.dart';
 
 const String sourceUrl = 'https://github.com/deveshmishra09/blink';
 const String upstreamUrl = 'https://github.com/tom-james-watson/breaktimer-app';
@@ -33,69 +36,81 @@ class AboutScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionProvider).value;
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('About')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text('Blink', style: text.headlineMedium),
-          const SizedBox(height: 4),
-          Text(
-            version == null
-                ? 'Build: ...'
-                : 'Build: ${version.versionName} (${version.versionCode})',
-          ),
-          const SizedBox(height: 24),
-          const Text('Source: $sourceUrl'),
-          const SizedBox(height: 8),
-          const Text('Licence: GNU General Public License v3.0 or later'),
-          const SizedBox(height: 8),
-          const Text(
-            'Based on BreakTimer by Tom Watson, GPL-3.0-or-later '
-            '($upstreamUrl).',
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Geist typeface by the Geist Project Authors, SIL Open '
-            'Font License 1.1.',
-          ),
-          const SizedBox(height: 24),
-          OutlinedButton(
-            onPressed: () => _run(context, () async {
-              final done = await ref.read(uiBridgeProvider).importSettings();
-              if (done) ref.invalidate(savedSettingsProvider);
-              return done ? 'Settings imported' : null;
-            }, failure: 'Could not import that file'),
-            child: const Text('Import settings'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => _run(
-              context,
-              () async => await ref.read(uiBridgeProvider).exportSettings()
-                  ? 'Settings exported'
-                  : null,
-              failure: 'Could not export settings',
-            ),
-            child: const Text('Export settings'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: ref.read(uiBridgeProvider).shareLogs,
-            child: const Text('Share logs'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'Blink',
-              applicationVersion: version?.versionName,
-            ),
-            child: const Text('Open source licences'),
-          ),
-        ],
+    final t = context.tokens;
+    final bridge = ref.read(uiBridgeProvider);
+    Widget line(String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        text,
+        style: BlinkType.caption.copyWith(height: 1.5, color: t.text2),
       ),
+    );
+    return BlinkPage(
+      title: 'About Blink',
+      back: true,
+      children: [
+        BlinkCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                version == null
+                    ? 'Build: ...'
+                    : 'Build: ${version.versionName} (${version.versionCode})',
+                style: BlinkType.label.copyWith(color: t.text1),
+              ),
+              line('Source: $sourceUrl'),
+              line('Licence: GNU General Public License v3.0 or later'),
+              line(
+                'Based on BreakTimer by Tom Watson, GPL-3.0-or-later '
+                '($upstreamUrl).',
+              ),
+              line(
+                'Geist typeface by the Geist Project Authors, SIL Open '
+                'Font License 1.1.',
+              ),
+            ],
+          ),
+        ),
+        BlinkList(
+          children: [
+            BlinkListRow(
+              icon: Icons.download_outlined,
+              title: 'Import settings',
+              onTap: () => _run(context, () async {
+                final done = await bridge.importSettings();
+                if (done) ref.invalidate(savedSettingsProvider);
+                return done ? 'Settings imported' : null;
+              }, failure: 'Could not import that file'),
+            ),
+            BlinkListRow(
+              icon: Icons.upload_outlined,
+              title: 'Export settings',
+              onTap: () => _run(
+                context,
+                () async =>
+                    await bridge.exportSettings() ? 'Settings exported' : null,
+                failure: 'Could not export settings',
+              ),
+            ),
+            BlinkListRow(
+              icon: Icons.share_outlined,
+              title: 'Share logs',
+              onTap: bridge.shareLogs,
+            ),
+            BlinkListRow(
+              icon: Icons.description_outlined,
+              title: 'Open source licences',
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Blink',
+                applicationVersion: version?.versionName,
+                useRootNavigator: true,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -1,38 +1,73 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../about/about_screen.dart';
+import '../../domain/settings.dart';
+import '../../domain/status.dart';
+import '../edit.dart';
 import '../providers.dart';
-import '../settings/settings_screen.dart';
+import '../shell.dart';
+import '../theme.dart';
+import '../widgets/blink.dart';
 
-/// Home: the full tray menu (PRD FR-UI-10).
-class HomeScreen extends ConsumerWidget {
+/// Home, layout A5 of v2-final (PRD FR-UI-10): header, title, the arc with
+/// the interval under it, the main action and four cards.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
-  Future<void> _disable(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  Timer? _tick;
+  SoundType _lastSound = SoundType.gong;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _disable() async {
     final bridge = ref.read(uiBridgeProvider);
-    final choice = await showModalBottomSheet<int>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final choice = await showBlinkSheet<int>(
+      context,
+      title: 'Disable breaks',
+      message:
+          'Blink keeps running and turns breaks back on when the time is up.',
+      builder: (context) {
+        Widget opt(String v, String unit, int result) => BlinkOptionTile(
+          value: v,
+          unit: unit,
+          onTap: () => Navigator.of(context).pop(result),
+        );
+        return GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 74,
           children: [
-            for (final (label, value) in const [
-              ('Indefinitely', -1),
-              ('30 minutes', 30),
-              ('1 hour', 60),
-              ('2 hours', 120),
-              ('4 hours', 240),
-              ('Rest of day', 0),
-            ])
-              ListTile(
-                title: Text(label),
-                onTap: () => Navigator.of(context).pop(value),
-              ),
+            opt('30', 'minutes', 30),
+            opt('1', 'hour', 60),
+            opt('2', 'hours', 120),
+            opt('4', 'hours', 240),
+            opt('Rest of day', 'until midnight', 0),
+            opt('Indefinitely', 'until you enable', -1),
           ],
-        ),
-      ),
+        );
+      },
     );
     switch (choice) {
       case null:
@@ -46,87 +81,474 @@ class HomeScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _quit(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Quit Blink?'),
-        content: const Text(
-          'Breaks stop until you open Blink again or restart your device.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+  void _toggleSound(Settings s) {
+    if (s.soundType != SoundType.none) _lastSound = s.soundType;
+    ref.editSettings(
+      (d) => d.copyWith(
+        soundType: d.soundType == SoundType.none ? _lastSound : SoundType.none,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(statusProvider);
+    final settings = ref.watch(savedSettingsProvider).value;
+    final t = context.tokens;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: switch ((status, settings)) {
+          (AsyncData(value: final s), final Settings d) => _body(s, d),
+          (AsyncError(:final error), _) => Center(
+            child: Text(
+              'Blink is not running: $error',
+              style: BlinkType.body.copyWith(color: t.text2),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Quit'),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
+    );
+  }
+
+  Widget _body(Status s, Settings d) {
+    final t = context.tokens;
+    final bridge = ref.read(uiBridgeProvider);
+    final now = ref.read(clockProvider)();
+    final view = HomeView.of(s, d, now);
+    final muted = d.soundType == SoundType.none;
+    return Column(
+      children: [
+        SizedBox(
+          height: 60,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                if (s.breaksEnabled)
+                  BlinkCircleButton(
+                    icon: Icons.pause,
+                    label: 'Disable breaks',
+                    onPressed: _disable,
+                  )
+                else
+                  BlinkCircleButton(
+                    icon: Icons.play_arrow,
+                    label: 'Enable breaks',
+                    onPressed: bridge.enableBreaks,
+                  ),
+                Expanded(
+                  child: Text(
+                    'Blink',
+                    textAlign: TextAlign.center,
+                    style: BlinkType.action.copyWith(color: t.text1),
+                  ),
+                ),
+                BlinkCircleButton(
+                  icon: muted ? Icons.volume_off : Icons.volume_up,
+                  label: muted ? 'Turn sound on' : 'Mute break sound',
+                  onPressed: () => _toggleSound(d),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            controller: TabScroll.of(context),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              120 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
+                child: Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: Text(
+                    view.title,
+                    textAlign: TextAlign.center,
+                    style: BlinkType.title.copyWith(color: t.text1),
+                  ),
+                ),
+              ),
+              const _PermissionNote(),
+              BlinkCard(
+                padding: EdgeInsets.zero,
+                child: SizedBox(
+                  height: 254,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      BlinkArc(
+                        fraction: view.fraction,
+                        value: view.value,
+                        caption: view.caption,
+                        mode: view.mode,
+                      ),
+                      Transform.translate(
+                        offset: const Offset(0, -12),
+                        child: _IntervalRow(settings: d, view: view),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (!s.breaksEnabled)
+                BlinkActionPill(
+                  label: 'Enable',
+                  icon: Icons.power_settings_new,
+                  onPressed: bridge.enableBreaks,
+                )
+              else if (s.canStartBreakNow)
+                BlinkActionPill(
+                  label: 'Start break now',
+                  icon: Icons.play_arrow_rounded,
+                  quiet: s.outsideWorkingHours,
+                  onPressed: bridge.startBreakNow,
+                ),
+              const SizedBox(height: 10),
+              _Cards(status: s, settings: d, now: now),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What the hero shows for one status (v2-final Home states).
+@immutable
+final class HomeView {
+  const HomeView({
+    required this.title,
+    required this.value,
+    required this.caption,
+    required this.mode,
+    this.fraction = 0,
+    this.resumesAt,
+  });
+
+  factory HomeView.of(Status s, Settings d, DateTime now) {
+    if (s.havingBreak) {
+      return const HomeView(
+        title: 'Break in progress',
+        value: 'Now',
+        caption: 'break in progress',
+        mode: ArcMode.resting,
+      );
+    }
+    if (!s.breaksEnabled) {
+      final until = s.disabledUntil;
+      if (until == null) {
+        return const HomeView(
+          title: 'Breaks disabled',
+          value: 'Off',
+          caption: 'until you enable',
+          mode: ArcMode.resting,
+        );
+      }
+      final left = until.difference(now);
+      // Measured against the shortest disable choice that holds it.
+      final span = [30, 60, 120, 240]
+          .map((m) => Duration(minutes: m))
+          .firstWhere(
+            (x) => x >= left,
+            orElse: () => const Duration(hours: 24),
+          );
+      return HomeView(
+        title: 'Disabled for ${minutesLabel(left)}',
+        value: countdown(left),
+        caption: 'until breaks resume',
+        mode: ArcMode.muted,
+        fraction: left.inSeconds / span.inSeconds,
+        resumesAt: until,
+      );
+    }
+    if (s.outsideWorkingHours) {
+      final at = s.resumesAt;
+      if (at == null) {
+        return const HomeView(
+          title: 'Outside working hours',
+          value: 'Off',
+          caption: 'no working hours set',
+          mode: ArcMode.resting,
+        );
+      }
+      final today = DateTime(now.year, now.month, now.day);
+      final days = DateTime(at.year, at.month, at.day).difference(today).inDays;
+      final when = switch (days) {
+        0 => 'today',
+        1 => 'tomorrow',
+        _ => 'on ${Weekday.of(at).label}',
+      };
+      return HomeView(
+        title: 'Outside working hours',
+        value: '${at.hour}:${at.minute.toString().padLeft(2, '0')}',
+        caption: 'breaks resume $when',
+        mode: ArcMode.resting,
+      );
+    }
+    final next = s.nextBreakAt;
+    if (next != null) {
+      final left = next.difference(now);
+      final total = s.breakFrequencySeconds ?? d.breakFrequencySeconds;
+      return HomeView(
+        title: 'Next break at ${clockTime(next)}',
+        value: countdown(left),
+        caption: 'until your break',
+        mode: ArcMode.counting,
+        fraction: total == 0 ? 0 : left.inSeconds / total,
+      );
+    }
+    return HomeView(
+      title: s.headline,
+      value: countdown(Duration(seconds: d.breakFrequencySeconds)),
+      caption: 'between breaks',
+      mode: ArcMode.resting,
+    );
+  }
+
+  final String title;
+  final String value;
+  final String caption;
+  final ArcMode mode;
+  final double fraction;
+  final DateTime? resumesAt;
+}
+
+/// − Every N min +, or "Resumes at" while disabled for a time.
+class _IntervalRow extends ConsumerWidget {
+  const _IntervalRow({required this.settings, required this.view});
+
+  final Settings settings;
+  final HomeView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final resumes = view.resumesAt;
+    final disabled = view.mode != ArcMode.counting && resumes == null
+        ? !settings.breaksEnabled
+        : false;
+    Widget middle(String top, String value) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          top,
+          style: BlinkType.caption.copyWith(fontSize: 12.5, color: t.text2),
+        ),
+        Text(
+          value,
+          style: BlinkType.body.copyWith(
+            fontSize: 15,
+            height: 1.25,
+            color: t.text1,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+    if (resumes != null) {
+      return SizedBox(
+        width: 232,
+        height: 40,
+        child: Center(child: middle('Resumes at', clockTime(resumes))),
+      );
+    }
+    final f = settings.breakFrequencySeconds;
+    void step(int dir) => ref.editSettings(
+      (d) => d.copyWith(
+        breakFrequencySeconds: durationStep(d.breakFrequencySeconds, dir),
+      ),
+    );
+    return SizedBox(
+      width: 232,
+      height: 40,
+      child: Row(
+        children: [
+          BlinkCircleButton(
+            icon: Icons.remove,
+            label: 'Shorter interval',
+            size: 40,
+            iconSize: 18,
+            onPressed: disabled ? null : () => step(-1),
+          ),
+          Expanded(child: middle('Every', durationLabel(f))),
+          BlinkCircleButton(
+            icon: Icons.add,
+            label: 'Longer interval',
+            size: 40,
+            iconSize: 18,
+            onPressed: disabled ? null : () => step(1),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref.read(uiBridgeProvider).quit();
-    await SystemNavigator.pop();
+  }
+}
+
+class _Cards extends ConsumerWidget {
+  const _Cards({
+    required this.status,
+    required this.settings,
+    required this.now,
+  });
+
+  final Status status;
+  final Settings settings;
+  final DateTime now;
+
+  String _hours() {
+    final d = settings;
+    if (!d.workingHoursEnabled) return 'Off · any time';
+    final today = d.hoursFor(Weekday.of(now));
+    if (!today.enabled || today.ranges.isEmpty) return 'Not working today';
+    final r = today.ranges.first;
+    final more = today.ranges.length > 1 ? ' +${today.ranges.length - 1}' : '';
+    return 'Today ${hhmm(r.fromMinutes)}–${hhmm(r.toMinutes)}$more';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(statusProvider);
+    final d = settings;
     final bridge = ref.read(uiBridgeProvider);
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Blink'),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (v) => switch (v) {
-              'settings' => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-              ),
-              'about' => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
-              ),
-              _ => _quit(context, ref),
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'settings', child: Text('Settings')),
-              PopupMenuItem(value: 'about', child: Text('About')),
-              PopupMenuItem(value: 'quit', child: Text('Quit')),
-            ],
+    final on = status.breaksEnabled;
+    final until = status.disabledUntil;
+    final t = context.tokens;
+    void go(int tab) => ref.read(shellTabProvider.notifier).go(tab);
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      mainAxisExtent: 118,
+      children: [
+        BlinkBentoCard(
+          icon: Icons.power_settings_new,
+          title: 'Breaks',
+          subtitle: on
+              ? 'On · every ${durationLabel(d.breakFrequencySeconds)}'
+              : until == null
+              ? 'Off'
+              : 'Off for ${minutesLabel(until.difference(now))}',
+          highlighted: on,
+          onTap: () => go(1),
+          trailing: BlinkToggle(
+            value: on,
+            onHighlight: on,
+            semanticLabel: 'Breaks',
+            onChanged: (v) =>
+                v ? bridge.enableBreaks() : bridge.disableBreaks(null),
           ),
-        ],
-      ),
-      body: status.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Blink is not running: $e')),
-        data: (s) => ListView(
-          padding: const EdgeInsets.all(24),
+        ),
+        BlinkBentoCard(
+          icon: Icons.schedule,
+          title: 'Working hours',
+          subtitle: _hours(),
+          onTap: () => go(1),
+          trailing: BlinkToggle(
+            value: d.workingHoursEnabled,
+            semanticLabel: 'Working hours',
+            onChanged: on
+                ? (v) => ref.editSettings(
+                    (s) => s.copyWith(workingHoursEnabled: v),
+                  )
+                : null,
+          ),
+        ),
+        BlinkBentoCard(
+          icon: Icons.bedtime_outlined,
+          title: 'Smart breaks',
+          subtitle: d.idleResetEnabled
+              ? 'After ${durationLabel(d.idleResetLengthSeconds)} away'
+              : 'Off',
+          onTap: () => go(3),
+          trailing: BlinkToggle(
+            value: d.idleResetEnabled,
+            semanticLabel: 'Smart breaks',
+            onChanged: (v) =>
+                ref.editSettings((s) => s.copyWith(idleResetEnabled: v)),
+          ),
+        ),
+        BlinkBentoCard(
+          icon: d.soundType == SoundType.none
+              ? Icons.volume_off
+              : Icons.volume_up,
+          title: 'Sound',
+          subtitle: soundLabels[d.soundType]!,
+          onTap: () => go(2),
+          trailing: Text(
+            '${(d.breakSoundVolume * 100).round()}%',
+            style: BlinkType.value.copyWith(fontSize: 20, color: t.text1),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Non-modal note for a missing permission (PRD FR-UI-4).
+class _PermissionNote extends ConsumerWidget {
+  const _PermissionNote();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(permissionsProvider).value;
+    final d = ref.watch(savedSettingsProvider).value;
+    if (p == null || d == null) return const SizedBox.shrink();
+    final bridge = ref.read(uiBridgeProvider);
+    final (String text, VoidCallback fix)? note =
+        d.notificationType == NotificationType.popup && !p.overlay
+        ? (
+            'Popup breaks need permission to appear over other apps.',
+            bridge.openOverlaySettings,
+          )
+        : !p.notifications
+        ? (
+            'Notifications are off, so the status line and notification '
+                'breaks are hidden.',
+            bridge.openNotificationSettings,
+          )
+        : null;
+    if (note == null) return const SizedBox.shrink();
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: BlinkCard(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
           children: [
-            Text(s.headline, style: text.headlineSmall),
-            for (final line in s.lines.skip(1)) ...[
-              const SizedBox(height: 4),
-              Text(line, style: text.bodyLarge),
-            ],
-            const SizedBox(height: 32),
-            if (s.canStartBreakNow)
-              FilledButton.icon(
-                onPressed: bridge.startBreakNow,
-                icon: const Icon(Icons.self_improvement),
-                label: const Text('Start break now'),
+            Expanded(
+              child: Text(
+                note.$1,
+                style: BlinkType.body.copyWith(fontSize: 13, color: t.text1),
               ),
-            const SizedBox(height: 12),
-            if (s.breaksEnabled)
-              OutlinedButton(
-                onPressed: () => _disable(context, ref),
-                child: const Text('Disable...'),
-              )
-            else
-              FilledButton.tonal(
-                onPressed: bridge.enableBreaks,
-                child: const Text('Enable'),
+            ),
+            const SizedBox(width: 8),
+            BlinkPressable(
+              onTap: note.$2,
+              semanticLabel: 'Fix',
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.solid,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Fix',
+                  style: BlinkType.label.copyWith(color: t.onSolid),
+                ),
               ),
+            ),
           ],
         ),
       ),

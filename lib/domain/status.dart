@@ -17,6 +17,11 @@ final class Status {
     required this.breaksEnabled,
     required this.havingBreak,
     required this.canStartBreakNow,
+    this.nextBreakAt,
+    this.breakFrequencySeconds,
+    this.disabledUntil,
+    this.outsideWorkingHours = false,
+    this.resumesAt,
   });
 
   factory Status.fromJson(Map<String, Object?> json) => Status(
@@ -26,7 +31,15 @@ final class Status {
     breaksEnabled: json['breaksEnabled']! as bool,
     havingBreak: json['havingBreak']! as bool,
     canStartBreakNow: json['canStartBreakNow']! as bool,
+    nextBreakAt: _time(json['nextBreakAt']),
+    breakFrequencySeconds: json['breakFrequencySeconds'] as int?,
+    disabledUntil: _time(json['disabledUntil']),
+    outsideWorkingHours: json['outsideWorkingHours'] as bool? ?? false,
+    resumesAt: _time(json['resumesAt']),
   );
+
+  static DateTime? _time(Object? ms) =>
+      ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
 
   /// Tray status lines in menu order (Study Table 6.7), only the visible ones.
   final List<String> lines;
@@ -41,6 +54,20 @@ final class Status {
   final bool havingBreak;
   final bool canStartBreakNow;
 
+  /// When the next break is due, while Blink counts towards it (Home dial).
+  final DateTime? nextBreakAt;
+
+  /// The interval the dial measures against.
+  final int? breakFrequencySeconds;
+
+  /// When a timed disable ends.
+  final DateTime? disabledUntil;
+
+  final bool outsideWorkingHours;
+
+  /// When working hours next begin, while outside them.
+  final DateTime? resumesAt;
+
   Map<String, Object?> toJson() => {
     'lines': lines,
     'headline': headline,
@@ -48,6 +75,11 @@ final class Status {
     'breaksEnabled': breaksEnabled,
     'havingBreak': havingBreak,
     'canStartBreakNow': canStartBreakNow,
+    'nextBreakAt': nextBreakAt?.millisecondsSinceEpoch,
+    'breakFrequencySeconds': breakFrequencySeconds,
+    'disabledUntil': disabledUntil?.millisecondsSinceEpoch,
+    'outsideWorkingHours': outsideWorkingHours,
+    'resumesAt': resumesAt?.millisecondsSinceEpoch,
   };
 
   @override
@@ -58,6 +90,11 @@ final class Status {
       other.breaksEnabled == breaksEnabled &&
       other.havingBreak == havingBreak &&
       other.canStartBreakNow == canStartBreakNow &&
+      other.nextBreakAt == nextBreakAt &&
+      other.breakFrequencySeconds == breakFrequencySeconds &&
+      other.disabledUntil == disabledUntil &&
+      other.outsideWorkingHours == outsideWorkingHours &&
+      other.resumesAt == resumesAt &&
       other.lines.join('\n') == lines.join('\n');
 
   @override
@@ -68,6 +105,9 @@ final class Status {
     havingBreak,
     canStartBreakNow,
     lines.join('\n'),
+    nextBreakAt,
+    disabledUntil,
+    resumesAt,
   );
 
   @override
@@ -146,5 +186,10 @@ Status computeStatus(
     breaksEnabled: enabled,
     havingBreak: having,
     canStartBreakNow: !having,
+    nextBreakAt: nextBreak != null ? breakTime : null,
+    breakFrequencySeconds: settings.breakFrequencySeconds,
+    disabledUntil: !enabled ? disableEnd : null,
+    outsideWorkingHours: !inHours,
+    resumesAt: !inHours ? nextWorkingStart(now, settings) : null,
   );
 }

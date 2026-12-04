@@ -5,6 +5,7 @@ import 'package:blink/domain/status.dart';
 import 'package:blink/platform/ui_bridge.dart';
 import 'package:blink/presentation/app.dart';
 import 'package:blink/presentation/providers.dart';
+import 'package:blink/presentation/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,32 +159,25 @@ Future<void> pumpWith(
     ProviderScope(
       overrides: [uiBridgeProvider.overrideWithValue(bridge)],
       retry: (_, _) => null,
-      child: child == null ? const BlinkApp() : MaterialApp(home: child),
+      child: child == null
+          ? const BlinkApp()
+          : MaterialApp(theme: blinkTheme(Brightness.light), home: child),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-/// Scrolls the current settings tab until [text] is built and visible.
+/// Scrolls the current page until [target] is built and visible.
 Future<void> reveal(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(
     target,
     200,
     scrollable: find
         .descendant(
-          of: find.byType(ListView),
+          of: find.byType(ListView).hitTestable().last,
           matching: find.byType(Scrollable),
         )
         .first,
   );
-  await tester.pumpAndSettle();
-}
-
-/// Opens a settings tab, scrolling the tab bar if needed.
-Future<void> openTab(WidgetTester tester, String name) async {
-  final tab = find.descendant(of: find.byType(Tab), matching: find.text(name));
-  await tester.ensureVisible(tab);
-  await tester.pumpAndSettle();
-  await tester.tap(tab);
   await tester.pumpAndSettle();
 }

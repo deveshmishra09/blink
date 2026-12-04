@@ -112,14 +112,37 @@ void main() {
     await pumpOverlay(tester, bridge, () => now);
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Time for a break.'), findsOneWidget);
-    expect(find.text('Cancel Break'), findsOneWidget);
+    expect(find.text('Slide to cancel break'), findsOneWidget);
     expect(find.text('01:30'), findsOneWidget);
 
     now = start.add(const Duration(seconds: 90));
     await tester.pump(const Duration(milliseconds: 60));
-    expect(find.text('End Break'), findsOneWidget);
+    expect(find.text('Slide to end break'), findsOneWidget);
     expect(find.text('00:30'), findsOneWidget);
-    await tester.tap(find.text('End Break'));
+    // A short drag springs home; a full slide ends the break.
+    await tester.drag(find.byType(SlideToEnd), const Offset(60, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bridge.pressed, isEmpty);
+    await tester.drag(find.byType(SlideToEnd), const Offset(600, 0));
+    await tester.pump();
+    expect(bridge.pressed, [OverlayButton.end]);
+  });
+
+  testWidgets('FR-OVL-5 card mode: Cancel break, then End break', (
+    tester,
+  ) async {
+    var now = start.add(const Duration(seconds: 30));
+    final bridge = FakeOverlayBridge((
+      session: breaking(),
+      settings: Settings.defaults,
+      fullScreen: false,
+    ));
+    await pumpOverlay(tester, bridge, () => now);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Cancel break'), findsOneWidget);
+    now = start.add(const Duration(seconds: 90));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.text('End break'));
     expect(bridge.pressed, [OverlayButton.end]);
   });
 
@@ -139,7 +162,7 @@ void main() {
     ));
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Time for a break.'), findsOneWidget);
-    expect(find.text('Cancel Break'), findsNothing);
+    expect(find.text('Cancel break'), findsNothing);
   });
 
   testWidgets('FR-OVL-7 closing animates then reports closed once', (
@@ -168,10 +191,10 @@ void main() {
     expect((c.b * 255).round(), (0x85 * 0.3).round());
   });
 
-  testWidgets('phone strip window stacks buttons without overflow', (
+  testWidgets('phone strip window fits the actions under the text', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(379 * 3, 144 * 3);
+    tester.view.physicalSize = const Size(370 * 3, 136 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final bridge = FakeOverlayBridge((

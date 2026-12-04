@@ -6,9 +6,6 @@ import '../../domain/formatting.dart';
 import '../../domain/settings.dart';
 import '../theme.dart';
 
-/// Window width under which the strip stacks (OverlayController NARROW_DP).
-const double narrowStripDp = 400;
-
 /// The strip shown before a break (Study Table 6.4, PRD FR-OVL-3).
 class BreakStrip extends StatelessWidget {
   const BreakStrip({
@@ -30,6 +27,8 @@ class BreakStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final background = parseHex(settings.backgroundColor)!;
     final foreground = parseHex(settings.textColor)!;
+    final highlight = Color(settings.highlightColor.argb);
+    final onHighlight = Color(settings.highlightColor.onArgb);
     final elapsedMs = now.difference(session.phaseStartedAt).inMilliseconds;
     final graceMs = BreakSession.grace.inMilliseconds;
     final totalMs = BreakSession.stripTotal.inMilliseconds;
@@ -38,88 +37,141 @@ class BreakStrip extends StatelessWidget {
     final fill = countdown
         ? ((elapsedMs - graceMs) / (totalMs - graceMs)).clamp(0.0, 1.0)
         : 0.0;
-    final text = Theme.of(context).textTheme;
 
-    final heading = Text(
-      countdown
-          ? 'Break starting in ${secondsLeft}s...'
-          : 'Start your break when ready...',
-      style: text.titleMedium?.copyWith(
-        color: foreground,
-        fontWeight: FontWeight.w600,
-      ),
-    );
-    final subtitle = Text(
-      sinceLastBreak(session.timeSinceLastBreakSeconds),
-      style: text.bodySmall?.copyWith(color: foreground.withValues(alpha: 0.8)),
-    );
-    Widget button(String label, OverlayButton b) => OutlinedButton(
-      onPressed: closing ? null : () => onPressed(b),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: foreground,
-        side: BorderSide(color: foreground.withValues(alpha: 0.6)),
-        visualDensity: VisualDensity.compact,
-      ),
-      child: Text(label),
-    );
-    final buttons = [
-      button('Start', OverlayButton.start),
-      if (session.showSnooze) button('Snooze', OverlayButton.snooze),
-      if (session.showSkip) button('Skip', OverlayButton.skip),
-    ];
-
-    return _Entrance(
-      closing: closing,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: fill,
-                child: ColoredBox(color: foreground.withValues(alpha: 0.15)),
+    Widget button(String label, OverlayButton b, {bool main = false}) =>
+        Expanded(
+          child: Semantics(
+            button: true,
+            enabled: !closing,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: closing ? null : () => onPressed(b),
+              child: Container(
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: main ? foreground : foreground.withValues(alpha: .09),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: main ? FontWeight.w500 : FontWeight.w400,
+                    color: main ? background : foreground,
+                  ),
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Builder(
-                builder: (context) {
-                  final texts = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [heading, subtitle],
-                  );
-                  final row = Wrap(spacing: 8, children: buttons);
-                  // In a window under 400 dp the buttons go under the text
-                  // (FR-OVL-2); OverlayController sizes the window to match.
-                  if (MediaQuery.sizeOf(context).width < narrowStripDp) {
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [texts, const SizedBox(height: 8), row],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: texts),
-                      const SizedBox(width: 12),
-                      row,
-                    ],
-                  );
-                },
+          ),
+        );
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: _Entrance(
+        closing: closing,
+        child: Material(
+          color: background,
+          borderRadius: BorderRadius.circular(30),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 2, 4, 0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: highlight,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.visibility,
+                              size: 22,
+                              color: onHighlight,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  countdown
+                                      ? 'Break starting in ${secondsLeft}s...'
+                                      : 'Start your break when ready...',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                    color: foreground,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  sinceLastBreak(
+                                    session.timeSinceLastBreakSeconds,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: foreground.withValues(alpha: .6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        button('Start', OverlayButton.start, main: true),
+                        if (session.showSnooze) ...[
+                          const SizedBox(width: 8),
+                          button('Snooze', OverlayButton.snooze),
+                        ],
+                        if (session.showSkip) ...[
+                          const SizedBox(width: 8),
+                          button('Skip', OverlayButton.skip),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                child: ColoredBox(
+                  color: foreground.withValues(alpha: .08),
+                  child: FractionallySizedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: fill,
+                    child: ColoredBox(color: highlight),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Opacity 0 to 1, scale 0.9 to 1, 10 dp slide, 300 ms; reversed on close.
+/// Fade, scale from 0.95 and a 10 dp slide: 300 ms in, 200 ms out.
 class _Entrance extends StatelessWidget {
   const _Entrance({required this.closing, required this.child});
 
@@ -129,13 +181,13 @@ class _Entrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: closing ? 0 : 1),
-    duration: const Duration(milliseconds: 300),
+    duration: Duration(milliseconds: closing ? 200 : 300),
     curve: Curves.easeOut,
     builder: (context, t, child) => Opacity(
       opacity: t,
       child: Transform.translate(
         offset: Offset(0, 10 * (1 - t)),
-        child: Transform.scale(scale: 0.9 + 0.1 * t, child: child),
+        child: Transform.scale(scale: 0.95 + 0.05 * t, child: child),
       ),
     ),
     child: child,

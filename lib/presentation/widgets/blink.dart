@@ -61,7 +61,9 @@ class _BlinkPressableState extends State<BlinkPressable> {
           scale: _down ? .97 : 1,
           duration: _press,
           curve: Curves.easeOut,
-          child: widget.child,
+          child: widget.semanticLabel == null
+              ? widget.child
+              : ExcludeSemantics(child: widget.child),
         ),
       ),
     );
@@ -183,6 +185,7 @@ class BlinkCircleButton extends StatelessWidget {
     };
     return Tooltip(
       message: label,
+      excludeFromSemantics: true,
       child: BlinkPressable(
         onTap: onPressed,
         semanticLabel: label,
@@ -866,6 +869,7 @@ Future<T?> showBlinkSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    useRootNavigator: true,
     builder: (context) {
       final t = context.tokens;
       return Padding(
@@ -931,11 +935,16 @@ class BlinkOptionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              value,
-              style: BlinkType.value.copyWith(
-                color: t.text1,
-                fontSize: value.length > 3 ? 18 : 22,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: BlinkType.value.copyWith(
+                  color: t.text1,
+                  fontSize: value.length > 3 ? 18 : 22,
+                ),
               ),
             ),
             Text(unit, style: BlinkType.caption.copyWith(color: t.text2)),
@@ -1079,4 +1088,283 @@ class _ArcPainter extends CustomPainter {
       old.lit != lit ||
       old.knob != knob ||
       old.tick != tick;
+}
+
+/// A solid pill with a centred label (Save, Apply).
+class BlinkSolidButton extends StatelessWidget {
+  const BlinkSolidButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.quiet = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return BlinkPressable(
+      onTap: onPressed,
+      semanticLabel: label,
+      child: Opacity(
+        opacity: onPressed == null ? .45 : 1,
+        child: Container(
+          height: 56,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            color: quiet ? t.tile : t.solid,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: BlinkType.action.copyWith(
+              color: quiet ? t.text1 : t.onSolid,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A chip: 36 dp pill, solid when it is the main choice.
+class BlinkChip extends StatelessWidget {
+  const BlinkChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.solid = false,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool solid;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final fg = solid ? t.onSolid : t.text1;
+    return BlinkPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Opacity(
+        opacity: onTap == null ? .45 : 1,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: solid ? t.solid : t.tile,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: BlinkType.body.copyWith(fontSize: 13, color: fg),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One wheel of the time sheet: the current value big, neighbours ghosted,
+/// a selection tick per item.
+class BlinkWheel extends StatefulWidget {
+  const BlinkWheel({
+    super.key,
+    required this.count,
+    required this.label,
+    required this.initial,
+    required this.onChanged,
+    this.fontSize = 72,
+    this.semanticLabel,
+  });
+
+  final int count;
+  final String Function(int index) label;
+  final int initial;
+  final ValueChanged<int> onChanged;
+  final double fontSize;
+  final String? semanticLabel;
+
+  @override
+  State<BlinkWheel> createState() => _BlinkWheelState();
+}
+
+class _BlinkWheelState extends State<BlinkWheel> {
+  late final FixedExtentScrollController _c = FixedExtentScrollController(
+    initialItem: widget.initial,
+  );
+  late int _index = widget.initial;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _step(int d) {
+    final next = (_index + d).clamp(0, widget.count - 1);
+    _c.animateToItem(
+      next,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final extent = widget.fontSize * 1.15;
+    return Semantics(
+      label: widget.semanticLabel,
+      value: widget.label(_index),
+      increasedValue: _index < widget.count - 1
+          ? widget.label(_index + 1)
+          : null,
+      decreasedValue: _index > 0 ? widget.label(_index - 1) : null,
+      onIncrease: () => _step(1),
+      onDecrease: () => _step(-1),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: extent + widget.fontSize * 1.1,
+          child: ListWheelScrollView.useDelegate(
+            controller: _c,
+            itemExtent: extent,
+            diameterRatio: 3,
+            physics: const FixedExtentScrollPhysics(),
+            onSelectedItemChanged: (i) {
+              HapticFeedback.selectionClick();
+              setState(() => _index = i);
+              widget.onChanged(i);
+            },
+            childDelegate: ListWheelChildBuilderDelegate(
+              childCount: widget.count,
+              builder: (context, i) {
+                final cur = i == _index;
+                return Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 120),
+                    style: BlinkType.value.copyWith(
+                      fontFamily: 'Geist',
+                      fontSize: cur ? widget.fontSize : widget.fontSize * .53,
+                      letterSpacing: cur ? -widget.fontSize * .05 : -1,
+                      color: cur ? t.text1 : t.text3.withValues(alpha: .3),
+                    ),
+                    child: Text(widget.label(i)),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A time of day sheet, in 5 minute steps (plus the current value and
+/// 23:59). Returns minutes after midnight.
+Future<int?> showTimeWheel(
+  BuildContext context, {
+  required String title,
+  required int minutes,
+}) {
+  final values = <int>{
+    for (var m = 0; m < 1440; m += 5) m,
+    minutes,
+    1439,
+  }.toList()..sort();
+  var picked = minutes;
+  String label(int i) {
+    final m = values[i];
+    return '${(m ~/ 60).toString().padLeft(2, '0')}:'
+        '${(m % 60).toString().padLeft(2, '0')}';
+  }
+
+  return showBlinkSheet<int>(
+    context,
+    title: title,
+    builder: (context) => Column(
+      children: [
+        BlinkWheel(
+          count: values.length,
+          initial: values.indexOf(minutes),
+          label: label,
+          semanticLabel: title,
+          onChanged: (i) => picked = values[i],
+        ),
+        const SizedBox(height: 14),
+        BlinkSolidButton(
+          label: 'Save',
+          onPressed: () => Navigator.of(context).pop(picked),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A duration sheet: hours, minutes and seconds wheels. Returns seconds.
+Future<int?> showDurationWheel(
+  BuildContext context, {
+  required String title,
+  required int seconds,
+  int min = 1,
+}) {
+  final parts = [seconds ~/ 3600, seconds % 3600 ~/ 60, seconds % 60];
+  return showBlinkSheet<int>(
+    context,
+    title: title,
+    builder: (context) {
+      final t = context.tokens;
+      Widget wheel(int i, int count, String unit) => Expanded(
+        child: Column(
+          children: [
+            BlinkWheel(
+              count: count,
+              initial: parts[i],
+              fontSize: 44,
+              semanticLabel: unit,
+              label: (v) => v.toString().padLeft(2, '0'),
+              onChanged: (v) => parts[i] = v,
+            ),
+            Text(unit, style: BlinkType.caption.copyWith(color: t.text2)),
+          ],
+        ),
+      );
+      return Column(
+        children: [
+          Row(
+            children: [
+              wheel(0, 24, 'hours'),
+              wheel(1, 60, 'minutes'),
+              wheel(2, 60, 'seconds'),
+            ],
+          ),
+          const SizedBox(height: 14),
+          BlinkSolidButton(
+            label: 'Save',
+            onPressed: () {
+              final s = parts[0] * 3600 + parts[1] * 60 + parts[2];
+              Navigator.of(context).pop(s < min ? min : s);
+            },
+          ),
+        ],
+      );
+    },
+  );
 }

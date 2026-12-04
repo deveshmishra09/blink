@@ -79,4 +79,19 @@ void main() {
       );
     });
   });
+
+  test('nextWorkingStart skips days off and returns null when off', () {
+    final friday = DateTime(2026, 8, 28, 19);
+    final s = Settings.defaults.copyWith(workingHoursEnabled: true);
+    // Saturday and Sunday are off by default: Monday 09:00.
+    expect(nextWorkingStart(friday, s), DateTime(2026, 8, 31, 9));
+    expect(
+      nextWorkingStart(DateTime(2026, 8, 24, 7), s),
+      DateTime(2026, 8, 24, 9),
+    );
+    expect(
+      nextWorkingStart(friday, s.copyWith(workingHoursEnabled: false)),
+      isNull,
+    );
+  });
 }

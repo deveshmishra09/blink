@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/engine_commands.dart';
@@ -35,39 +38,358 @@ class BreakCardOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = parseHex(settings.backgroundColor)!;
-    final card = Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: _AnimatedCard(
-            closing: closing,
-            child: BreakCard(
-              session: session,
-              settings: settings,
-              now: now,
+    if (!fullScreen) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: _AnimatedCard(
               closing: closing,
-              onPressed: onPressed,
+              child: BreakCard(
+                session: session,
+                settings: settings,
+                now: now,
+                closing: closing,
+                onPressed: onPressed,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    if (!fullScreen) return card;
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: closing ? 0 : settings.backdropOpacity),
-          // The backdrop fades after the card on close (300 ms delay).
+          // The backdrop fades after the content on close (300 ms delay).
           duration: const Duration(milliseconds: 500),
           curve: closing ? const Interval(0.6, 1) : Curves.linear,
           builder: (context, opacity, _) => ColoredBox(
             color: backdropColor(background).withValues(alpha: opacity),
           ),
         ),
-        card,
+        _AnimatedCard(
+          closing: closing,
+          child: BreakScreen(
+            session: session,
+            settings: settings,
+            now: now,
+            closing: closing,
+            onPressed: onPressed,
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Progress of the break at [now]: (fraction done, milliseconds left).
+(double, int) breakProgress(BreakSession session, DateTime now) {
+  final end = session.endTime!;
+  final start = session.phaseStartedAt;
+  final at = session.pausedAt ?? now;
+  final totalMs = end.difference(start).inMilliseconds;
+  final leftMs = end.difference(at).inMilliseconds.clamp(0, totalMs);
+  return (totalMs == 0 ? 1.0 : 1 - leftMs / totalMs, leftMs);
+}
+
+/// The full-screen break (v2-final section 9): title, a 60-tick ring that
+/// drains clockwise around a breathing disc with the time, the message,
+/// and slide to end.
+class BreakScreen extends StatelessWidget {
+  const BreakScreen({
+    required this.session,
+    required this.settings,
+    required this.now,
+    required this.closing,
+    required this.onPressed,
+    super.key,
+  });
+
+  final BreakSession session;
+  final Settings settings;
+  final DateTime now;
+  final bool closing;
+  final ValueChanged<OverlayButton> onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = parseHex(settings.backgroundColor)!;
+    final foreground = parseHex(settings.textColor)!;
+    final highlight = Color(settings.highlightColor.argb);
+    final onHighlight = Color(settings.highlightColor.onArgb);
+    final (fraction, leftMs) = breakProgress(session, now);
+    final still = MediaQuery.disableAnimationsOf(context);
+    // 4 s in, 4 s out, from the start of the break.
+    final cycle =
+        (now.difference(session.phaseStartedAt).inMilliseconds % 8000) / 8000;
+    final inhale = cycle < .5;
+    final eased = Curves.easeInOut.transform(
+      inhale ? cycle * 2 : 2 - cycle * 2,
+    );
+    final scale = still ? 1.0 : .82 + .18 * eased;
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 40, 22, 24),
+          child: Column(
+            children: [
+              Text(
+                still ? 'Breathe' : (inhale ? 'Breathe in' : 'Breathe out'),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: foreground.withValues(alpha: .6),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                settings.breakTitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: -1,
+                  color: foreground,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Semantics(
+                label: 'Time remaining',
+                liveRegion: true,
+                // Announced as minutes so TalkBack speaks once a minute.
+                value: '${(leftMs / 60000).ceil()} minutes',
+                excludeSemantics: true,
+                child: SizedBox.square(
+                  dimension: 250,
+                  child: CustomPaint(
+                    painter: _RingPainter(
+                      left: 1 - fraction,
+                      lit: highlight,
+                      tick: foreground.withValues(alpha: .16),
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 154 * scale,
+                        height: 154 * scale,
+                        decoration: BoxDecoration(
+                          color: highlight,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: FittedBox(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              remaining(leftMs),
+                              style: TextStyle(
+                                fontSize: 46,
+                                fontWeight: FontWeight.w300,
+                                letterSpacing: -2,
+                                color: onHighlight,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                settings.breakMessage,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.55,
+                  color: foreground.withValues(alpha: .72),
+                ),
+              ),
+              const Spacer(),
+              if (settings.endBreakEnabled)
+                SlideToEnd(
+                  label: fraction < 0.5
+                      ? 'Slide to cancel break'
+                      : 'Slide to end break',
+                  foreground: foreground,
+                  background: background,
+                  enabled: !closing,
+                  onEnd: () => onPressed(OverlayButton.end),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.left, required this.lit, required this.tick});
+
+  final double left;
+  final Color lit;
+  final Color tick;
+
+  static const _n = 60;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 280;
+    final c = size.center(Offset.zero);
+    final on = (left * _n).ceil();
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    for (var i = 0; i < _n; i++) {
+      final a = (-90 + 360 * i / _n) * math.pi / 180;
+      final d = Offset(math.cos(a), math.sin(a));
+      // Ticks go out from the start, so the lit run drains clockwise.
+      final isLit = i >= _n - on;
+      paint
+        ..color = isLit ? lit : tick
+        ..strokeWidth = (isLit ? 3 : 2) * s;
+      canvas.drawLine(c + d * 112 * s, c + d * 128 * s, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.left != left || old.lit != lit || old.tick != tick;
+}
+
+/// Slide to end: the knob follows the finger, commits past 85 percent or
+/// on a fast fling, and springs home otherwise. TalkBack taps it.
+class SlideToEnd extends StatefulWidget {
+  const SlideToEnd({
+    required this.label,
+    required this.foreground,
+    required this.background,
+    required this.onEnd,
+    this.enabled = true,
+    super.key,
+  });
+
+  final String label;
+  final Color foreground;
+  final Color background;
+  final VoidCallback onEnd;
+  final bool enabled;
+
+  @override
+  State<SlideToEnd> createState() => _SlideToEndState();
+}
+
+class _SlideToEndState extends State<SlideToEnd>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _home = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  )..addListener(() => setState(() => _x = _from * (1 - _home.value)));
+  double _x = 0;
+  double _from = 0;
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _home.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    if (_done || !widget.enabled) return;
+    _done = true;
+    HapticFeedback.mediumImpact();
+    widget.onEnd();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = widget.foreground;
+    return Semantics(
+      button: true,
+      enabled: widget.enabled,
+      label: widget.label,
+      onTap: widget.enabled ? _commit : null,
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final travel = c.maxWidth - 62;
+          return GestureDetector(
+            onHorizontalDragStart: (_) => _home.stop(),
+            onHorizontalDragUpdate: widget.enabled && !_done
+                ? (d) => setState(() {
+                    final next = _x + d.delta.dx;
+                    // Rubber band past the start.
+                    _x = next < 0 ? next / 3 : math.min(next, travel);
+                  })
+                : null,
+            onHorizontalDragEnd: (d) {
+              if (_x >= travel * .85 || d.velocity.pixelsPerSecond.dx > 900) {
+                setState(() => _x = travel);
+                _commit();
+                return;
+              }
+              _from = _x;
+              _home.forward(from: 0);
+            },
+            child: Container(
+              height: 62,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: fg.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: fg.withValues(alpha: .14)),
+              ),
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Center(
+                    child: Opacity(
+                      opacity: (.75 * (1 - _x / travel)).clamp(0, .75),
+                      child: Text(
+                        widget.label,
+                        style: TextStyle(fontSize: 14.5, color: fg),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: Icon(
+                        Icons.keyboard_double_arrow_right,
+                        size: 20,
+                        color: fg.withValues(alpha: .5),
+                      ),
+                    ),
+                  ),
+                  Transform.translate(
+                    offset: Offset(_x, 0),
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: fg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward,
+                        size: 20,
+                        color: widget.background,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -115,20 +437,14 @@ class BreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final background = parseHex(settings.backgroundColor)!;
     final foreground = parseHex(settings.textColor)!;
-    final end = session.endTime!;
-    final start = session.phaseStartedAt;
-    final at = session.pausedAt ?? now;
-    final totalMs = end.difference(start).inMilliseconds;
-    final leftMs = end.difference(at).inMilliseconds.clamp(0, totalMs);
-    final fraction = totalMs == 0 ? 1.0 : 1 - leftMs / totalMs;
-    final text = Theme.of(context).textTheme;
-
+    final highlight = Color(settings.highlightColor.argb);
+    final (fraction, leftMs) = breakProgress(session, now);
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(30),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: TweenAnimationBuilder<double>(
           // Content fades in over 0.8 s after 0.5 s (Study Table 6.5).
           tween: Tween(begin: 0, end: 1),
@@ -140,78 +456,85 @@ class BreakCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Text(
                       settings.breakTitle,
-                      style: text.headlineMedium?.copyWith(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w600,
+                      style: TextStyle(
+                        fontSize: 20,
+                        letterSpacing: -.4,
                         color: foreground,
                       ),
                     ),
                   ),
-                  if (settings.endBreakEnabled)
-                    OutlinedButton(
-                      onPressed: closing
-                          ? null
-                          : () => onPressed(OverlayButton.end),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: foreground,
-                        side: BorderSide(
-                          color: foreground.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: Text(
-                        fraction < 0.5 ? 'Cancel Break' : 'End Break',
+                  Semantics(
+                    label: 'Time remaining',
+                    liveRegion: true,
+                    value: '${(leftMs / 60000).ceil()} minutes',
+                    excludeSemantics: true,
+                    child: Text(
+                      remaining(leftMs),
+                      style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w300,
+                        letterSpacing: -1.8,
+                        color: foreground,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                settings.breakMessage,
-                style: text.bodyLarge?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: foreground.withValues(alpha: 0.8),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Semantics(
-                label: 'Time remaining',
-                liveRegion: true,
-                // Announced as minutes so TalkBack speaks once a minute.
-                value: '${(leftMs / 60000).ceil()} minutes',
-                excludeSemantics: true,
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 16),
                 child: Text(
-                  remaining(leftMs),
-                  textAlign: TextAlign.end,
-                  style: text.titleMedium?.copyWith(
-                    color: foreground.withValues(alpha: 0.6),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  settings.breakMessage,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: foreground.withValues(alpha: .7),
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: SizedBox(
-                  height: 8,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(color: Colors.white.withValues(alpha: 0.2)),
-                      FractionallySizedBox(
-                        alignment: AlignmentDirectional.centerStart,
-                        widthFactor: fraction.clamp(0.0, 1.0),
-                        child: ColoredBox(color: foreground),
-                      ),
-                    ],
+                  height: 4,
+                  child: ColoredBox(
+                    color: foreground.withValues(alpha: .1),
+                    child: FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: fraction.clamp(0.0, 1.0),
+                      child: ColoredBox(color: highlight),
+                    ),
                   ),
                 ),
               ),
+              if (settings.endBreakEnabled) ...[
+                const SizedBox(height: 16),
+                Semantics(
+                  button: true,
+                  enabled: !closing,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: closing ? null : () => onPressed(OverlayButton.end),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: foreground.withValues(alpha: .09),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        fraction < 0.5 ? 'Cancel break' : 'End break',
+                        style: TextStyle(fontSize: 13.5, color: foreground),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -30,7 +30,6 @@ flutter:
     - NOTICE
     - LICENSE
     - assets/fonts/OFL.txt
-    - lib/vendor/portal_labs/LICENSE
 
   fonts:
     - family: Geist

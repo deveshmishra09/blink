@@ -28,7 +28,3 @@ Third-party assets:
 
     Break sounds (assets/sounds/*.wav), copied unchanged from BreakTimer 2.1.0
     (app/renderer/public/sounds), GPL-3.0-or-later.
-
-The Working Hours editor contains code adapted from portal_labs 0.38.0 by
-Luis Portal (https://github.com/lportals/portal_labs), MIT licence; see
-lib/vendor/portal_labs/LICENSE and lib/vendor/portal_labs/README.md.

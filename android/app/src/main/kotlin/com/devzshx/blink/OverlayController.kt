@@ -20,7 +20,6 @@ import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.dart.DartExecutor
-import org.json.JSONObject
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -149,16 +148,10 @@ class OverlayController(
     val params =
       when {
         command.kind == OverlayKind.STRIP -> {
-          val session = JSONObject(command.sessionJson)
-          val buttons =
-            1 + (if (session.getBoolean("showSnooze")) 1 else 0) +
-              (if (session.getBoolean("showSkip")) 1 else 0)
-          val width = min(screenWidth - dp(32), dp(STRIP_WIDTHS[buttons - 1]))
-          // The overlay stacks its buttons under the text in the same case.
-          val narrow = width / density < NARROW_DP
+          // A floating pill with the actions under the text (v2-final).
           WindowManager.LayoutParams(
-              width,
-              dp(if (narrow) STRIP_HEIGHT_NARROW_DP else STRIP_HEIGHT_DP),
+              min(screenWidth - dp(20), dp(STRIP_WIDTH_DP)),
+              dp(STRIP_HEIGHT_DP),
               WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
               base or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
               PixelFormat.TRANSLUCENT,
@@ -225,10 +218,8 @@ class OverlayController(
   private companion object {
     const val TAG = "BlinkOverlay"
     const val CLOSE_TIMEOUT_MS = 1_500L
-    val STRIP_WIDTHS = intArrayOf(450, 500, 570)
-    const val STRIP_HEIGHT_DP = 80
-    const val STRIP_HEIGHT_NARROW_DP = 144
-    const val NARROW_DP = 400
+    const val STRIP_WIDTH_DP = 480
+    const val STRIP_HEIGHT_DP = 136
     const val CARD_WIDTH_DP = 500
     const val CARD_HEIGHT_DP = 300
     const val LEGACY_STATUS_BAR_DP = 24

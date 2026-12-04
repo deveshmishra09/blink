@@ -14,6 +14,25 @@ bool inWorkingHoursAt(DateTime now, Settings settings) {
   );
 }
 
+/// The next moment working hours begin after [now], within a week; null
+/// when working hours are off or no day has a range. Used by Home to say
+/// when breaks come back.
+DateTime? nextWorkingStart(DateTime now, Settings settings) {
+  if (!settings.workingHoursEnabled) return null;
+  final midnight = DateTime(now.year, now.month, now.day);
+  for (var d = 0; d <= 7; d++) {
+    final day = DateTime(midnight.year, midnight.month, midnight.day + d);
+    final hours = settings.hoursFor(Weekday.of(day));
+    if (!hours.enabled) continue;
+    final starts = [for (final r in hours.ranges) r.fromMinutes]..sort();
+    for (final m in starts) {
+      final at = day.add(Duration(minutes: m));
+      if (at.isAfter(now)) return at;
+    }
+  }
+  return null;
+}
+
 /// A new start at or after the end moves the end to start + 30 min, capped
 /// at 23:59 (desktop rule with fix E27).
 WorkingHoursRange withStart(WorkingHoursRange range, int fromMinutes) {

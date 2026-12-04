@@ -1,4 +1,4 @@
-import 'package:blink/presentation/settings/system_tab.dart';
+import 'package:blink/presentation/settings/battery_notes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

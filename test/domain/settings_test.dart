@@ -18,7 +18,7 @@ void main() {
       s.breakMessage,
       'Rest your eyes.\nStretch your legs.\nBreathe. Relax.',
     );
-    expect(s.backgroundColor, '#16a085');
+    expect(s.backgroundColor, '#141414');
     expect(s.backdropOpacity, 0.7);
     expect(s.skipBreakEnabled, isFalse);
     expect(s.playSoundsWhenSilenced, isFalse);

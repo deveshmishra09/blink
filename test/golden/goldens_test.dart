@@ -6,10 +6,12 @@
 library;
 
 import 'package:blink/domain/settings.dart';
+import 'package:blink/domain/status.dart';
 import 'package:blink/overlay_main.dart';
+import 'package:blink/platform/overlay_bridge.dart';
+import 'package:blink/presentation/app.dart';
+import 'package:blink/presentation/edit.dart';
 import 'package:blink/presentation/providers.dart';
-import 'package:blink/presentation/settings/settings_screen.dart';
-import 'package:blink/presentation/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,24 +54,78 @@ void _brightness(WidgetTester tester, Brightness b) {
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 }
 
-Future<void> _settings(WidgetTester tester, Brightness b, String? tab) async {
-  final bridge = FakeBridge();
+final DateTime _now = DateTime(2026, 8, 26, 14, 19, 48);
+
+final Status _counting = Status(
+  lines: const ['Next break in 13 minutes'],
+  headline: 'Next break in 13 minutes',
+  compactText: null,
+  breaksEnabled: true,
+  havingBreak: false,
+  canStartBreakNow: true,
+  nextBreakAt: DateTime(2026, 8, 26, 14, 33),
+  breakFrequencySeconds: 28 * 60,
+);
+
+final Status _disabled = Status(
+  lines: const ['Disabled for 39m'],
+  headline: 'Disabled for 39m',
+  compactText: null,
+  breaksEnabled: false,
+  havingBreak: false,
+  canStartBreakNow: true,
+  disabledUntil: DateTime(2026, 8, 26, 14, 58, 52),
+);
+
+/// The whole app at a fixed time, opened on [tab] (and [then] tapped).
+Future<void> _app(
+  WidgetTester tester,
+  Brightness b, {
+  Status? status,
+  Settings saved = Settings.defaults,
+  String? tab,
+  String? then,
+}) async {
+  _phone(tester);
+  _brightness(tester, b);
+  WidgetsApp.debugAllowBannerOverride = false;
+  addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+  final bridge = FakeBridge(saved: saved, currentStatus: status ?? _counting);
   addTearDown(bridge.close);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [uiBridgeProvider.overrideWithValue(bridge)],
+      overrides: [
+        uiBridgeProvider.overrideWithValue(bridge),
+        clockProvider.overrideWithValue(() => _now),
+      ],
       retry: (_, _) => null,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: blinkTheme(Brightness.light),
-        darkTheme: blinkTheme(Brightness.dark),
-        themeMode: b == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-        home: const SettingsScreen(),
-      ),
+      child: const BlinkApp(),
     ),
   );
   await tester.pumpAndSettle();
-  if (tab != null) await openTab(tester, tab);
+  if (tab != null) {
+    await tester.tap(find.bySemanticsLabel(tab));
+    await tester.pumpAndSettle();
+  }
+  if (then != null) {
+    await tester.tap(find.bySemanticsLabel(RegExp('^$then')).first);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _overlay(
+  WidgetTester tester,
+  OverlayView view,
+  DateTime now, {
+  double width = 412,
+  double height = 915,
+}) async {
+  _phone(tester, width: width, height: height);
+  await tester.pumpWidget(
+    OverlayApp(bridge: FakeOverlayBridge(view), clock: () => now),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 2));
 }
 
 void main() {
@@ -88,90 +144,103 @@ void main() {
     );
   });
 
+  final hours = Settings.defaults.copyWith(workingHoursEnabled: true);
+  final screens = <String, Future<void> Function(WidgetTester, Brightness)>{
+    'home': _app,
+    'home_disabled': (t, b) => _app(t, b, status: _disabled),
+    'schedule': (t, b) => _app(t, b, saved: hours, tab: 'Schedule'),
+    'day': (t, b) =>
+        _app(t, b, saved: hours, tab: 'Schedule', then: 'Wednesday'),
+    'look': (t, b) => _app(t, b, tab: 'Look'),
+    'settings': (t, b) => _app(t, b, tab: 'Settings'),
+  };
   for (final b in Brightness.values) {
-    final name = b.name;
-
-    testWidgets('home $name', (tester) async {
-      _brightness(tester, b);
-      WidgetsApp.debugAllowBannerOverride = false;
-      addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
-      await pumpWith(tester, FakeBridge());
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/home_$name.png'),
-      );
-    });
-
-    for (final tab in [null, 'Working Hours', 'Customization', 'System']) {
-      final file = (tab ?? 'General').toLowerCase().replaceAll(' ', '_');
-      testWidgets('settings $file $name', (tester) async {
-        _phone(tester);
-        await _settings(tester, b, tab);
+    for (final e in screens.entries) {
+      testWidgets('${e.key} ${b.name}', (tester) async {
+        await e.value(tester, b);
         await expectLater(
           find.byType(MaterialApp),
-          matchesGoldenFile('goldens/settings_${file}_$name.png'),
+          matchesGoldenFile('goldens/${e.key}_${b.name}.png'),
         );
       });
     }
   }
 
-  testWidgets('strip, three buttons', (tester) async {
-    _phone(tester, width: 570, height: 80);
-    final now = start.add(const Duration(seconds: 10));
-    await tester.pumpWidget(
-      OverlayApp(
-        bridge: FakeOverlayBridge((
-          session: strip(skip: true),
-          settings: Settings.defaults,
-          fullScreen: false,
-        )),
-        clock: () => now,
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await expectLater(
-      find.byType(OverlayApp),
-      matchesGoldenFile('goldens/strip_wide.png'),
-    );
-  });
-
-  testWidgets('strip, narrow phone', (tester) async {
-    _phone(tester, width: 380, height: 144);
-    final now = start.add(const Duration(seconds: 75));
-    await tester.pumpWidget(
-      OverlayApp(
-        bridge: FakeOverlayBridge((
-          session: strip(skip: true),
-          settings: Settings.defaults,
-          fullScreen: false,
-        )),
-        clock: () => now,
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await expectLater(
-      find.byType(OverlayApp),
-      matchesGoldenFile('goldens/strip_narrow.png'),
-    );
-  });
-
-  testWidgets('break card with backdrop', (tester) async {
+  testWidgets('onboarding welcome', (tester) async {
     _phone(tester);
-    final now = start.add(const Duration(seconds: 30));
+    WidgetsApp.debugAllowBannerOverride = false;
+    addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+    final bridge = FakeBridge(initialized: false);
+    addTearDown(bridge.close);
     await tester.pumpWidget(
-      OverlayApp(
-        bridge: FakeOverlayBridge((
-          session: breaking(),
-          settings: Settings.defaults,
-          fullScreen: true,
-        )),
-        clock: () => now,
+      ProviderScope(
+        overrides: [uiBridgeProvider.overrideWithValue(bridge)],
+        retry: (_, _) => null,
+        child: const BlinkApp(),
       ),
     );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/onboarding.png'),
+    );
+  });
+
+  testWidgets('strip, grace', (tester) async {
+    await _overlay(
+      tester,
+      (
+        session: strip(skip: true),
+        settings: Settings.defaults,
+        fullScreen: false,
+      ),
+      start.add(const Duration(seconds: 10)),
+      width: 392,
+      height: 136,
+    );
+    await expectLater(
+      find.byType(OverlayApp),
+      matchesGoldenFile('goldens/strip_grace.png'),
+    );
+  });
+
+  testWidgets('strip, countdown', (tester) async {
+    await _overlay(
+      tester,
+      (
+        session: strip(skip: true),
+        settings: Settings.defaults,
+        fullScreen: false,
+      ),
+      start.add(const Duration(seconds: 75)),
+      width: 392,
+      height: 136,
+    );
+    await expectLater(
+      find.byType(OverlayApp),
+      matchesGoldenFile('goldens/strip_countdown.png'),
+    );
+  });
+
+  testWidgets('break, full screen', (tester) async {
+    await _overlay(tester, (
+      session: breaking(),
+      settings: Settings.defaults,
+      fullScreen: true,
+    ), start.add(const Duration(seconds: 30)));
+    await expectLater(
+      find.byType(OverlayApp),
+      matchesGoldenFile('goldens/break_full.png'),
+    );
+  });
+
+  testWidgets('break, card mode', (tester) async {
+    await _overlay(
+      tester,
+      (session: breaking(), settings: Settings.defaults, fullScreen: false),
+      start.add(const Duration(seconds: 30)),
+      height: 300,
+    );
     await expectLater(
       find.byType(OverlayApp),
       matchesGoldenFile('goldens/break_card.png'),

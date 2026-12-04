@@ -40,11 +40,7 @@ class ColorField extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   Future<void> _open(BuildContext context) async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _PickerSheet(label: label, initial: hex),
-    );
+    final picked = await showColorPicker(context, label: label, hex: hex);
     if (picked != null) onChanged(picked);
   }
 
@@ -55,6 +51,18 @@ class ColorField extends StatelessWidget {
     label: Text('$label  $hex'),
   );
 }
+
+/// The picker sheet alone: a hex field and the swatch grid.
+Future<String?> showColorPicker(
+  BuildContext context, {
+  required String label,
+  required String hex,
+}) => showModalBottomSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  useRootNavigator: true,
+  builder: (_) => _PickerSheet(label: label, initial: hex),
+);
 
 class _Swatch extends StatelessWidget {
   const _Swatch({required this.color, this.size = 36});

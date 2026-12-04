@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/settings.dart';
 
-import 'home/home_screen.dart';
 import 'onboarding/onboarding_screen.dart';
 import 'providers.dart';
-import 'settings/settings_screen.dart';
+import 'shell.dart';
 import 'theme.dart';
 
 /// Root of MainActivity's engine.
@@ -18,7 +17,6 @@ class BlinkApp extends ConsumerStatefulWidget {
 }
 
 class _BlinkAppState extends ConsumerState<BlinkApp> {
-  final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -35,17 +33,11 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _openRequestedRoute());
   }
 
-  bool _settingsOpen = false;
-
   Future<void> _openRequestedRoute() async {
     final route = await ref.read(uiBridgeProvider).initialRoute();
-    if (route != 'settings' || _settingsOpen) return;
+    if (route != 'settings') return;
     if (!await ref.read(appInitializedProvider.future)) return;
-    _settingsOpen = true;
-    await _navigator.currentState?.push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-    );
-    _settingsOpen = false;
+    ref.read(shellTabProvider.notifier).go(3);
   }
 
   @override
@@ -61,7 +53,6 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
         ref.watch(savedSettingsProvider).value?.highlightColor ??
         HighlightColor.sage;
     return MaterialApp(
-      navigatorKey: _navigator,
       title: 'Blink',
       theme: blinkTheme(Brightness.light, highlight: highlight),
       darkTheme: blinkTheme(Brightness.dark, highlight: highlight),
@@ -69,7 +60,7 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
-        data: (done) => done ? const HomeScreen() : const OnboardingScreen(),
+        data: (done) => done ? const AppShell() : const OnboardingScreen(),
       ),
     );
   }

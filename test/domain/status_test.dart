@@ -94,4 +94,35 @@ void main() {
     computeStatus(fresh, Settings.defaults, now, idle: IdleState.locked);
     expect(fresh.lockStart, isNull);
   });
+
+  test('Home timings: next break, interval, disable end, resume time', () {
+    final counting = computeStatus(
+      scheduled(const Duration(minutes: 13)),
+      Settings.defaults,
+      now,
+    );
+    expect(counting.nextBreakAt, now.add(const Duration(minutes: 13)));
+    expect(counting.breakFrequencySeconds, 28 * 60);
+    expect(counting.outsideWorkingHours, isFalse);
+
+    final end = now.add(const Duration(minutes: 39));
+    final disabled = computeStatus(
+      BreakState(lastCompletedBreakTime: now, disableEndTime: end),
+      Settings.defaults.copyWith(breaksEnabled: false),
+      now,
+    );
+    expect(disabled.nextBreakAt, isNull);
+    expect(disabled.disabledUntil, end);
+
+    // Monday 20:00, desktop default hours: back on Tuesday 09:00.
+    final evening = DateTime(2026, 8, 24, 20);
+    final outside = computeStatus(
+      BreakState(lastCompletedBreakTime: evening),
+      Settings.defaults.copyWith(workingHoursEnabled: true),
+      evening,
+    );
+    expect(outside.outsideWorkingHours, isTrue);
+    expect(outside.resumesAt, DateTime(2026, 8, 25, 9));
+    expect(Status.fromJson(outside.toJson()), outside);
+  });
 }

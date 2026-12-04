@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 /// Adds Blink's own notices to the licence page, next to the package
 /// licences Flutter collects: Blink and BreakTimer (GPL-3.0-or-later),
-/// Geist (OFL 1.1) and the vendored portal_labs code (MIT).
+/// and Geist (OFL 1.1).
 void registerLicenses({AssetBundle? bundle}) {
   final assets = bundle ?? rootBundle;
   LicenseRegistry.addLicense(() async* {
@@ -15,8 +15,5 @@ void registerLicenses({AssetBundle? bundle}) {
     yield LicenseEntryWithLineBreaks(const [
       'Geist',
     ], await text('assets/fonts/OFL.txt'));
-    yield LicenseEntryWithLineBreaks(const [
-      'portal_labs',
-    ], await text('lib/vendor/portal_labs/LICENSE'));
   });
 }
