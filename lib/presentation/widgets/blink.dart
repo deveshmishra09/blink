@@ -47,6 +47,7 @@ class _BlinkPressableState extends State<BlinkPressable> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null || widget.onLongPress != null;
     return Semantics(
+      container: true,
       button: widget.button && enabled,
       enabled: enabled,
       label: widget.semanticLabel,
@@ -98,6 +99,7 @@ class BlinkToggle extends StatelessWidget {
         ? (onHighlight ? const Color(0xFF111111) : t.solid)
         : (dark ? t.text1.withValues(alpha: .5) : t.raised);
     return Semantics(
+      container: true,
       toggled: value,
       enabled: onChanged != null,
       label: semanticLabel,
@@ -437,6 +439,7 @@ class BlinkSegmented<T> extends StatelessWidget {
           for (final (v, label) in options)
             Expanded(
               child: Semantics(
+                container: true,
                 selected: v == value,
                 button: true,
                 child: GestureDetector(
@@ -595,6 +598,7 @@ class BlinkTabBar extends StatelessWidget {
           for (var i = 0; i < tabs.length; i++)
             Expanded(
               child: Semantics(
+                container: true,
                 selected: i == index,
                 button: true,
                 label: tabs[i].label,
@@ -789,6 +793,7 @@ class BlinkSliderPill extends StatelessWidget {
       child: Row(
         children: [
           ?leading,
+          const SizedBox(width: 10),
           Expanded(
             child: SliderTheme(
               data: SliderThemeData(
@@ -812,6 +817,7 @@ class BlinkSliderPill extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 10),
           ?trailing,
         ],
       ),
@@ -863,6 +869,7 @@ Future<T?> showBlinkSheet<T>(
   BuildContext context, {
   required String title,
   String? message,
+  bool centerTitle = false,
   required WidgetBuilder builder,
 }) {
   return showModalBottomSheet<T>(
@@ -882,6 +889,7 @@ Future<T?> showBlinkSheet<T>(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 title,
+                textAlign: centerTitle ? TextAlign.center : TextAlign.start,
                 style: BlinkType.heading.copyWith(color: t.text1),
               ),
             ),
@@ -991,6 +999,7 @@ class BlinkArc extends StatelessWidget {
     final t = context.tokens;
     final scale = size / 176;
     return Semantics(
+      container: true,
       label: '$value $caption',
       excludeSemantics: true,
       child: SizedBox(
@@ -1240,6 +1249,7 @@ class _BlinkWheelState extends State<BlinkWheel> {
     final t = context.tokens;
     final extent = widget.fontSize * 1.15;
     return Semantics(
+      container: true,
       label: widget.semanticLabel,
       value: widget.label(_index),
       increasedValue: _index < widget.count - 1
@@ -1250,7 +1260,7 @@ class _BlinkWheelState extends State<BlinkWheel> {
       onDecrease: () => _step(-1),
       child: ExcludeSemantics(
         child: SizedBox(
-          height: extent + widget.fontSize * 1.1,
+          height: extent * 2.6,
           child: ListWheelScrollView.useDelegate(
             controller: _c,
             itemExtent: extent,
@@ -1308,6 +1318,7 @@ Future<int?> showTimeWheel(
   return showBlinkSheet<int>(
     context,
     title: title,
+    centerTitle: true,
     builder: (context) => Column(
       children: [
         BlinkWheel(
@@ -1338,6 +1349,7 @@ Future<int?> showDurationWheel(
   return showBlinkSheet<int>(
     context,
     title: title,
+    centerTitle: true,
     builder: (context) {
       final t = context.tokens;
       Widget wheel(int i, int count, String unit) => Expanded(

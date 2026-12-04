@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'blink.dart';
 
 const List<String> _swatches = [
   '#16a085',
@@ -45,11 +46,42 @@ class ColorField extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: () => _open(context),
-    icon: _Swatch(color: parseHex(hex)!, size: 20),
-    label: Text('$label  $hex'),
-  );
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return BlinkPressable(
+      onTap: () => _open(context),
+      semanticLabel: '$label $hex',
+      child: Container(
+        height: 56,
+        padding: const EdgeInsets.fromLTRB(10, 0, 18, 0),
+        decoration: BoxDecoration(
+          color: t.tile,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: parseHex(hex),
+                shape: BoxShape.circle,
+                border: Border.all(color: t.lineStrong),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: BlinkType.label.copyWith(color: t.text1),
+              ),
+            ),
+            Text(hex, style: BlinkType.caption.copyWith(color: t.text2)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The picker sheet alone: a hex field and the swatch grid.
@@ -65,10 +97,10 @@ Future<String?> showColorPicker(
 );
 
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color, this.size = 36});
+  const _Swatch({required this.color});
 
   final Color color;
-  final double size;
+  static const double size = 36;
 
   @override
   Widget build(BuildContext context) => Container(

@@ -37,6 +37,12 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final _navigators = List.generate(4, (_) => GlobalKey<NavigatorState>());
   final _scrolls = List.generate(4, (_) => ScrollController());
+  late final _observers = List.generate(
+    4,
+    (_) => _StackObserver(() {
+      if (mounted) setState(() {});
+    }),
+  );
 
   @override
   void dispose() {
@@ -76,55 +82,83 @@ class _AppShellState extends ConsumerState<AppShell> {
     final index = ref.watch(shellTabProvider);
     final t = context.tokens;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      body: Stack(
-        children: [
-          IndexedStack(
-            index: index,
-            children: [
-              for (var i = 0; i < 4; i++)
-                NavigatorPopHandler(
-                  enabled: i == index,
-                  onPopWithResult: (_) => _navigators[i].currentState?.pop(),
-                  child: TabScroll(
+    // One Back handler for the shell: Back pops the open tab's own stack
+    // first, then leaves the app. (A NavigatorPopHandler per tab would run
+    // every tab's pop, even the hidden ones.)
+    final active = _navigators[index].currentState;
+    return PopScope(
+      canPop: !(active?.canPop() ?? false),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _navigators[index].currentState?.maybePop();
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            IndexedStack(
+              index: index,
+              children: [
+                for (var i = 0; i < 4; i++)
+                  TabScroll(
                     controller: _scrolls[i],
                     child: Navigator(
                       key: _navigators[i],
+                      observers: [_observers[i]],
                       onGenerateRoute: (_) =>
                           MaterialPageRoute<void>(builder: (_) => _root(i)),
                     ),
                   ),
-                ),
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 92 + bottom,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [t.page.withValues(alpha: 0), t.page],
-                    stops: const [0, .62],
+              ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 92 + bottom,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [t.page.withValues(alpha: 0), t.page],
+                      stops: const [0, .62],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 20 + bottom,
-            child: BlinkTabBar(tabs: _tabs, index: index, onSelect: _select),
-          ),
-        ],
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 20 + bottom,
+              child: BlinkTabBar(tabs: _tabs, index: index, onSelect: _select),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Rebuilds the shell when a tab's stack changes, so Back knows whether
+/// the open tab has a page to pop.
+class _StackObserver extends NavigatorObserver {
+  _StackObserver(this.onChange);
+
+  final VoidCallback onChange;
+
+  void _later() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => onChange());
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _later();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _later();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _later();
 }
 
 /// The scroll controller of a tab's root page, for re-tap to top.

@@ -177,6 +177,7 @@ class _DayBar extends StatelessWidget {
               .map((r) => '${hhmm(r.fromMinutes)} to ${hhmm(r.toMinutes)}')
               .join(', ');
     return Semantics(
+      container: true,
       button: onTap != null,
       label: '${day.label}, $summary',
       excludeSemantics: true,
@@ -472,6 +473,7 @@ class _WeekCircles extends StatelessWidget {
         for (final w in Weekday.values)
           Expanded(
             child: Semantics(
+              container: true,
               button: true,
               selected: selected.contains(w),
               label: w.label,

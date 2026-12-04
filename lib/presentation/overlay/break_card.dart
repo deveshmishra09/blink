@@ -321,6 +321,7 @@ class _SlideToEndState extends State<SlideToEnd>
   Widget build(BuildContext context) {
     final fg = widget.foreground;
     return Semantics(
+      container: true,
       button: true,
       enabled: widget.enabled,
       label: widget.label,
@@ -525,6 +526,7 @@ class BreakCard extends StatelessWidget {
               if (settings.endBreakEnabled) ...[
                 const SizedBox(height: 16),
                 Semantics(
+                  container: true,
                   button: true,
                   enabled: !closing,
                   child: GestureDetector(

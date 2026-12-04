@@ -381,6 +381,7 @@ class _Swatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
       label: label,
@@ -429,6 +430,7 @@ class _Scene extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
+      container: true,
       button: true,
       selected: on,
       label: label,

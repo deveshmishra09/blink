@@ -41,6 +41,7 @@ class BreakStrip extends StatelessWidget {
     Widget button(String label, OverlayButton b, {bool main = false}) =>
         Expanded(
           child: Semantics(
+            container: true,
             button: true,
             enabled: !closing,
             child: GestureDetector(

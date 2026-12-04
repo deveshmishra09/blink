@@ -231,6 +231,7 @@ class _HighlightCircle extends StatelessWidget {
     final t = context.tokens;
     final name = highlight.name[0].toUpperCase() + highlight.name.substring(1);
     return Semantics(
+      container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
       button: true,
