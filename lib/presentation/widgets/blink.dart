@@ -996,12 +996,21 @@ class BlinkArc extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size * 160 / 176,
-        child: CustomPaint(
-          painter: _ArcPainter(
-            fraction: mode == ArcMode.resting ? 0 : fraction.clamp(0, 1),
-            lit: mode == ArcMode.muted ? t.text3 : t.highlight,
-            knob: mode == ArcMode.muted ? t.text2 : t.highlight,
-            tick: t.tick,
+        // The lit run and knob glide to a new value (250 ms ease-out).
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: mode == ArcMode.resting ? 0 : fraction.clamp(0, 1)),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          builder: (context, f, child) => CustomPaint(
+            painter: _ArcPainter(
+              fraction: f,
+              lit: mode == ArcMode.muted ? t.text3 : t.highlight,
+              knob: mode == ArcMode.muted ? t.text2 : t.highlight,
+              tick: t.tick,
+            ),
+            child: child,
           ),
           child: Padding(
             padding: EdgeInsets.only(top: 52 * scale),
