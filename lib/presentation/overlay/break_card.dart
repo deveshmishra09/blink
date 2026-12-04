@@ -61,14 +61,15 @@ class BreakCardOverlay extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // The break page is solid in the break colour (v2-final): text
+        // drawn straight on a see-through backdrop is unreadable over
+        // busy apps. It fades after the content on close (300 ms delay).
         TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: closing ? 0 : settings.backdropOpacity),
-          // The backdrop fades after the content on close (300 ms delay).
+          tween: Tween(begin: 0, end: closing ? 0 : 1),
           duration: const Duration(milliseconds: 500),
           curve: closing ? const Interval(0.6, 1) : Curves.linear,
-          builder: (context, opacity, _) => ColoredBox(
-            color: backdropColor(background).withValues(alpha: opacity),
-          ),
+          builder: (context, opacity, _) =>
+              ColoredBox(color: background.withValues(alpha: opacity)),
         ),
         _AnimatedCard(
           closing: closing,
