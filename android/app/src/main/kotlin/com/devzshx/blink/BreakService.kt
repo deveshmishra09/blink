@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.devzshx.blink.pigeon.DeviceState
 import com.devzshx.blink.pigeon.OverlayCommand
+import com.devzshx.blink.pigeon.OverlayKind
 import com.devzshx.blink.pigeon.PlatformEffects
 import com.devzshx.blink.pigeon.StatusMessage
 import io.flutter.FlutterInjector
@@ -32,6 +33,7 @@ class BreakService : Service() {
   private lateinit var state: ServiceState
   private lateinit var monitor: DeviceMonitor
   private lateinit var sounds: SoundPlayer
+  private lateinit var media: MediaPauser
   private lateinit var overlay: OverlayController
   private lateinit var engine: FlutterEngine
 
@@ -48,6 +50,7 @@ class BreakService : Service() {
     Watchdog.schedule(this)
 
     sounds = SoundPlayer(this)
+    media = MediaPauser(this)
     overlay =
       OverlayController(this, app) {
         app.hub.signal("onOverlayClosedExternally") { onOverlayClosedExternally() }
@@ -86,6 +89,7 @@ class BreakService : Service() {
   override fun onDestroy() {
     monitor.stop()
     overlay.hide()
+    media.release()
     app.hub.detachEngine()
     PlatformEffects.setUp(engine.dartExecutor.binaryMessenger, null)
     engine.destroy()
@@ -126,6 +130,11 @@ class BreakService : Service() {
     }
 
     override fun showOverlay(command: OverlayCommand) {
+      if (command.kind == OverlayKind.BREAKING &&
+        JSONObject(command.settingsJson).optBoolean("pauseMediaDuringBreaks")
+      ) {
+        media.hold()
+      }
       if (overlay.show(command)) {
         app.fallbackCommand = null
         notifier.cancelFallbackNotice()
@@ -146,12 +155,14 @@ class BreakService : Service() {
     }
 
     override fun hideOverlay() {
+      media.release()
       overlay.hide()
       endFallback()
       app.hub.broadcastOverlayHidden()
     }
 
     override fun closeOverlay() {
+      media.release()
       overlay.close()
       endFallback()
       app.hub.broadcastOverlayClosing()

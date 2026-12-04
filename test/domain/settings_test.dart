@@ -102,4 +102,15 @@ void main() {
       isFalse,
     );
   });
+
+  test('pauseMediaDuringBreaks defaults off and round-trips', () {
+    expect(Settings.defaults.pauseMediaDuringBreaks, isFalse);
+    final on = Settings.defaults.copyWith(pauseMediaDuringBreaks: true);
+    expect(Settings.fromJson(on.toJson()), on);
+    expect(
+      Settings.fromJson({'pauseMediaDuringBreaks': 'yes'})
+          .pauseMediaDuringBreaks,
+      isFalse,
+    );
+  });
 }

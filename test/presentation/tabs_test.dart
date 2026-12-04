@@ -159,6 +159,7 @@ void main() {
         'Message',
         'Sound',
         'In silent and Do Not Disturb',
+        'Pause media during breaks',
         'Gong',
         'Sci-fi',
       ]) {
@@ -217,6 +218,15 @@ void main() {
       expect(bridge.saved.soundType, SoundType.ping);
       expect(bridge.calls, contains('preview PING 1.0'));
     });
+  });
+
+  testWidgets('Pause media during breaks is off, and turns on', (tester) async {
+    final bridge = await show(tester, const LookScreen());
+    await reveal(tester, toggle('Pause media during breaks'));
+    expect(find.text('Off · media keeps playing'), findsOneWidget);
+    await tester.tap(toggle('Pause media during breaks'));
+    await tester.pumpAndSettle();
+    expect(bridge.saved.pauseMediaDuringBreaks, isTrue);
   });
 
   group('Settings', () {

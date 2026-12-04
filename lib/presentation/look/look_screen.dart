@@ -242,6 +242,36 @@ class LookScreen extends ConsumerWidget {
             ],
           ),
         ),
+        BlinkCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pause media during breaks',
+                      style: BlinkType.label.copyWith(color: t.text1),
+                    ),
+                    Text(
+                      d.pauseMediaDuringBreaks
+                          ? 'On · music and video resume after the break'
+                          : 'Off · media keeps playing',
+                      style: BlinkType.caption.copyWith(color: t.text2),
+                    ),
+                  ],
+                ),
+              ),
+              BlinkToggle(
+                value: d.pauseMediaDuringBreaks,
+                semanticLabel: 'Pause media during breaks',
+                onChanged: (v) => ref.editSettings(
+                  (s) => s.copyWith(pauseMediaDuringBreaks: v),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

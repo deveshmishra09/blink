@@ -1,8 +1,8 @@
 /// Settings schema ported from BreakTimer `app/types/settings.ts`.
 ///
 /// Field names, units, enum wire values and defaults are identical to the
-/// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced` and
-/// `highlightColor`.
+/// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced`,
+/// `pauseMediaDuringBreaks` and `highlightColor`.
 library;
 
 enum NotificationType {
@@ -190,6 +190,7 @@ final class Settings {
     this.soundType = SoundType.gong,
     this.breakSoundVolume = 1,
     this.playSoundsWhenSilenced = false,
+    this.pauseMediaDuringBreaks = false,
     this.highlightColor = HighlightColor.sage,
     this.breakTitle = 'Time for a break.',
     this.breakMessage = 'Rest your eyes.\nStretch your legs.\nBreathe. Relax.',
@@ -220,6 +221,10 @@ final class Settings {
   final SoundType soundType;
   final double breakSoundVolume;
   final bool playSoundsWhenSilenced;
+
+  /// Take audio focus while a break runs, so music and video pause and
+  /// resume after it.
+  final bool pauseMediaDuringBreaks;
   final HighlightColor highlightColor;
   final String breakTitle;
   final String breakMessage;
@@ -257,6 +262,7 @@ final class Settings {
     SoundType? soundType,
     double? breakSoundVolume,
     bool? playSoundsWhenSilenced,
+    bool? pauseMediaDuringBreaks,
     HighlightColor? highlightColor,
     String? breakTitle,
     String? breakMessage,
@@ -288,6 +294,8 @@ final class Settings {
     breakSoundVolume: breakSoundVolume ?? this.breakSoundVolume,
     playSoundsWhenSilenced:
         playSoundsWhenSilenced ?? this.playSoundsWhenSilenced,
+    pauseMediaDuringBreaks:
+        pauseMediaDuringBreaks ?? this.pauseMediaDuringBreaks,
     highlightColor: highlightColor ?? this.highlightColor,
     breakTitle: breakTitle ?? this.breakTitle,
     breakMessage: breakMessage ?? this.breakMessage,
@@ -323,6 +331,7 @@ final class Settings {
     'soundType': soundType.wire,
     'breakSoundVolume': breakSoundVolume,
     'playSoundsWhenSilenced': playSoundsWhenSilenced,
+    'pauseMediaDuringBreaks': pauseMediaDuringBreaks,
     'highlightColor': highlightColor.wire,
     'breakTitle': breakTitle,
     'breakMessage': breakMessage,
@@ -460,6 +469,11 @@ final class Settings {
         d.playSoundsWhenSilenced,
         asBool,
       ),
+      pauseMediaDuringBreaks: read(
+        'pauseMediaDuringBreaks',
+        d.pauseMediaDuringBreaks,
+        asBool,
+      ),
       highlightColor: read(
         'highlightColor',
         d.highlightColor,
@@ -520,6 +534,7 @@ final class Settings {
         other.soundType == soundType &&
         other.breakSoundVolume == breakSoundVolume &&
         other.playSoundsWhenSilenced == playSoundsWhenSilenced &&
+        other.pauseMediaDuringBreaks == pauseMediaDuringBreaks &&
         other.highlightColor == highlightColor &&
         other.breakTitle == breakTitle &&
         other.breakMessage == breakMessage &&
@@ -552,6 +567,7 @@ final class Settings {
     soundType,
     breakSoundVolume,
     playSoundsWhenSilenced,
+    pauseMediaDuringBreaks,
     highlightColor,
     breakTitle,
     breakMessage,
