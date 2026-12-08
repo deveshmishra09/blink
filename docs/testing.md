@@ -101,6 +101,8 @@ Checks still done by hand:
 
 ### Results
 
+Full logs and steps per run: `docs/device-tests/`.
+
 | Date | Phone | Android | recents | clean | crash | restricted | Close/Stop |
 |---|---|---|---|---|---|---|---|
 | 2026-12-08 | Samsung S23 Ultra (SM-S918B) | 17, One UI 9 | PASS | PASS | PASS | PASS (after fix) | PASS ×3 |
