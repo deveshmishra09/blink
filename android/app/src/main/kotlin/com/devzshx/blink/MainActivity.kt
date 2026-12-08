@@ -43,6 +43,7 @@ class MainActivity : FlutterActivity() {
     ServiceState(this).quit = false
     if (!BreakService.running) BreakService.start(this)
     pendingRoute = routeOf(intent)
+    debugPinWidget(intent)
     hideNavigationBar()
   }
 
@@ -68,6 +69,16 @@ class MainActivity : FlutterActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     pendingRoute = routeOf(intent)
+    debugPinWidget(intent)
+  }
+
+  /**
+   * Debug builds only, for device checks: `am start -n …/.MainActivity
+   * --es debugPinWidget NEXT` asks the launcher to add that widget.
+   */
+  private fun debugPinWidget(intent: Intent) {
+    if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+    intent.getStringExtra("debugPinWidget")?.let { Widgets.pin(this, it) }
   }
 
   private fun routeOf(intent: Intent): String =
@@ -233,6 +244,13 @@ class MainActivity : FlutterActivity() {
       get() = getSharedPreferences("prompts", MODE_PRIVATE)
 
     override fun promptState(): String? = promptPrefs.getString("state", null)
+
+    override fun canPinWidgets(): Boolean =
+      android.appwidget.AppWidgetManager.getInstance(this@MainActivity).isRequestPinAppWidgetSupported
+
+    override fun pinWidget(kind: String): Boolean = Widgets.pin(this@MainActivity, kind)
+
+    override fun placedWidgets(): List<String> = Widgets.placed(this@MainActivity)
 
     override fun savePromptState(json: String) = promptPrefs.edit { putString("state", json) }
 

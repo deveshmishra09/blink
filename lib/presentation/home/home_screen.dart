@@ -16,6 +16,7 @@ import '../widgets/blink.dart';
 import '../widgets/mascot.dart';
 import '../widgets/toast.dart';
 import 'prompts.dart';
+import 'widget_sheet.dart';
 
 /// Home, layout A5 of v2-final (PRD FR-UI-10): header, title, the arc with
 /// the interval under it, the main action and four cards.
@@ -59,13 +60,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final p = ref.read(permissionsProvider).value;
       if (p == null || !await ref.read(appInitializedProvider.future)) return;
       final now = ref.read(clockProvider)();
-      final state = recordOpen(await bridge.promptState(), now);
+      final hasWidget = (await bridge.placedWidgets()).isNotEmpty;
+      var state = recordOpen(await bridge.promptState(), now);
+      if (hasWidget) state = notePlacedWidget(state);
       await bridge.savePromptState(state);
       final kind = duePrompt(
         state,
         now: now,
         batteryExempt: p.batteryExempt,
         batteryRestricted: p.batteryRestricted,
+        hasWidget: hasWidget,
+        canPinWidgets: await bridge.canPinWidgets(),
         onBreak: ref.read(statusProvider).value?.havingBreak ?? false,
       );
       // Only over Home itself, never over another tab or a sheet.
@@ -75,7 +80,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           !(ModalRoute.of(context)?.isCurrent ?? true)) {
         return;
       }
-      if (kind == PromptKind.rate &&
+      // The quiet ones take the card in portrait; battery always the sheet.
+      if (kind != PromptKind.battery &&
           context.layoutClass != LayoutClass.landscape) {
         setState(() => _card = kind);
         return;
@@ -98,6 +104,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     switch (kind) {
       case PromptKind.battery:
         await bridge.openBatterySettings();
+      case PromptKind.widgets:
+        if (mounted) await showWidgetSheet(context, ref);
       case PromptKind.rate:
         await bridge.openUrl(playUrl);
     }

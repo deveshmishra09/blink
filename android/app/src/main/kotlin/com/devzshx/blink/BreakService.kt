@@ -95,6 +95,7 @@ class BreakService : Service() {
   }
 
   override fun onDestroy() {
+    Widgets.stopped(this)
     // Android stops a Restricted app's service soon after its screen closes: say so, once, unless the user quit.
     if (!state.quit && !refusedForeground && backgroundStartRefused() && !state.stoppedNoticePosted) {
       notifier.stoppedNotice(restricted = true)
@@ -228,6 +229,7 @@ class BreakService : Service() {
       notifier.postStatus(status)
       app.hub.broadcastStatus(status)
       Controls.refreshTile(this@BreakService)
+      Widgets.publish(this@BreakService, status.widgetJson)
     }
 
     override fun setAutoLaunch(enabled: Boolean) {

@@ -55,6 +55,12 @@ abstract interface class UiBridge {
   /// Reminder prompts' saved state (see `domain/prompts.dart`).
   Future<PromptState> promptState();
   Future<void> savePromptState(PromptState state);
+
+  /// Home-screen widgets (Widgets.kt): whether the launcher can add one
+  /// for the app, a request to add [kind], and the kinds already placed.
+  Future<bool> canPinWidgets();
+  Future<bool> pinWidget(String kind);
+  Future<List<String>> placedWidgets();
   Future<String> initialRoute();
 
   /// Picks a JSON file and imports it (FR-SET-9); false when cancelled.
@@ -198,6 +204,15 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
       return const PromptState();
     }
   }
+
+  @override
+  Future<bool> canPinWidgets() => _system.canPinWidgets();
+
+  @override
+  Future<bool> pinWidget(String kind) => _system.pinWidget(kind);
+
+  @override
+  Future<List<String>> placedWidgets() => _system.placedWidgets();
 
   @override
   Future<void> savePromptState(PromptState state) =>

@@ -27,4 +27,10 @@ class BlinkApplication : Application() {
     engineGroup = FlutterEngineGroup(this)
     hub = EngineHub(this, MainScope())
   }
+
+  /** Light or dark changed: widgets following the phone redraw in the new colours. */
+  override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+    super.onConfigurationChanged(newConfig)
+    Widgets.updateAll(this)
+  }
 }

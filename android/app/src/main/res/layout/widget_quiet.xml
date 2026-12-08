@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D · Quiet (2×2): pause for 30 min, 1 hour or the rest of today; while
+     paused, when breaks come back and Resume now. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/widget_bg_light" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <FrameLayout android:layout_width="36dp" android:layout_height="36dp">
+                <ImageView android:id="@+id/well_bg" android:tint="#FFF4F4F5" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/well_icon" android:tint="#FF18181B" android:layout_width="18dp" android:layout_height="18dp"
+                    android:layout_gravity="center" android:src="@drawable/ic_w_moon" android:importantForAccessibility="no" />
+            </FrameLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium" android:text="Quiet" android:textColor="#FF09090B" android:textSize="16sp" />
+                <TextView android:id="@+id/sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Pause breaks for" android:textColor="#FF71717A" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <FrameLayout android:id="@+id/spacer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <LinearLayout android:id="@+id/choices" android:layout_width="match_parent" android:layout_height="64dp"
+            android:layout_marginTop="8dp" android:orientation="horizontal">
+            <FrameLayout android:id="@+id/q30" android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1"  android:contentDescription="Pause for 30 minutes">
+                <ImageView android:id="@+id/q30_bg" android:tint="#FFF4F4F5" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitXY" android:src="@drawable/widget_fill_18" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:orientation="vertical">
+                    <TextView android:id="@+id/q30_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="30" android:textColor="#FF18181B" android:textSize="18sp" />
+                    <TextView android:id="@+id/q30_unit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="min" android:textColor="#FF71717A" android:textSize="10.5sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/q60" android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:layout_marginStart="6dp" android:contentDescription="Pause for 1 hour">
+                <ImageView android:id="@+id/q60_bg" android:tint="#FFF4F4F5" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitXY" android:src="@drawable/widget_fill_18" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:orientation="vertical">
+                    <TextView android:id="@+id/q60_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="1" android:textColor="#FF18181B" android:textSize="18sp" />
+                    <TextView android:id="@+id/q60_unit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="hour" android:textColor="#FF71717A" android:textSize="10.5sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/qday" android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:layout_marginStart="6dp" android:contentDescription="Pause for the rest of today">
+                <ImageView android:id="@+id/qday_bg" android:tint="#FFA9C2A0" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitXY" android:src="@drawable/widget_fill_18" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:orientation="vertical">
+                    <ImageView android:id="@+id/qday_icon" android:tint="#FF11200F" android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_w_moon" android:importantForAccessibility="no" />
+                    <TextView android:id="@+id/qday_unit" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="today" android:textColor="#FF71717A" android:textSize="10.5sp" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/paused" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/back_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Back at" android:textColor="#FF71717A" android:textSize="11sp" />
+            <TextView android:id="@+id/back_at" android:layout_width="match_parent" android:layout_height="34dp"
+                android:autoSizeMaxTextSize="30sp" android:autoSizeMinTextSize="14sp" android:autoSizeTextType="uniform"
+                android:fontFamily="sans-serif-light" android:maxLines="1" android:text="15:30"
+                android:textColor="#FF09090B" />
+            <FrameLayout android:id="@+id/resume" android:layout_width="match_parent" android:layout_height="40dp"
+                android:layout_marginTop="8dp" android:contentDescription="Resume breaks now">
+                <ImageView android:id="@+id/resume_bg" android:tint="#FFA9C2A0" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitXY" android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/resume_text" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium" android:gravity="center" android:text="Resume now"
+                    android:textColor="#FF11200F" android:textSize="13sp" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

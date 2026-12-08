@@ -20,6 +20,11 @@ const String playUrl =
             'Unrestricted so no break is missed.',
         action: 'Allow',
       ),
+      PromptKind.widgets => (
+        title: 'Blink on your home screen',
+        message: 'See your next break at a glance, and pause in one tap.',
+        action: 'Choose a widget',
+      ),
       PromptKind.rate => (
         title: 'Enjoying Blink?',
         message: 'A rating on Play helps others find it.',
@@ -169,7 +174,18 @@ class PromptCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const BlinkMascot(pose: MascotPose.awake, size: 36),
+              if (kind == PromptKind.widgets)
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: t.muted,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.widgets_outlined, size: 18, color: t.text1),
+                )
+              else
+                const BlinkMascot(pose: MascotPose.awake, size: 36),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -192,7 +208,11 @@ class PromptCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           PromptButtons(
-            action: kind == PromptKind.rate ? 'Rate' : copy.action,
+            action: switch (kind) {
+              PromptKind.rate => 'Rate',
+              PromptKind.widgets => 'Choose',
+              _ => copy.action,
+            },
             onAnswer: onAnswer,
             compact: true,
           ),

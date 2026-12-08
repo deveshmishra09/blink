@@ -9,4 +9,16 @@
     <string name="shortcut_rest_of_day_long">Disable for rest of day</string>
     <string name="shortcut_enable_short">Enable</string>
     <string name="shortcut_enable_long">Enable breaks</string>
+    <string name="widget_next_label">Next break</string>
+    <string name="widget_next_desc">Minutes to your next break. Start one now.</string>
+    <string name="widget_mascot_label">Blink</string>
+    <string name="widget_mascot_desc">Blink on your home screen. Tap for a break.</string>
+    <string name="widget_bar_label">Quick bar</string>
+    <string name="widget_bar_desc">Next break, pause for an hour, or start now.</string>
+    <string name="widget_quiet_label">Quiet</string>
+    <string name="widget_quiet_desc">Pause breaks for 30 minutes, an hour or today.</string>
+    <string name="widget_toggle_label">Breaks on or off</string>
+    <string name="widget_toggle_desc">Pause or resume breaks.</string>
+    <string name="widget_day_label">Today</string>
+    <string name="widget_day_desc">Breaks today. Take the day off, or turn them on.</string>
 </resources>

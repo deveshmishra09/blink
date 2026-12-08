@@ -7,6 +7,7 @@ import '../domain/engine_io.dart';
 import '../domain/idle_state.dart';
 import '../domain/settings.dart';
 import '../domain/status.dart';
+import '../domain/widget_model.dart';
 import 'pigeon/messages.g.dart' as p;
 
 /// Performs engine effects through the Kotlin host (PRD 3.4).
@@ -43,8 +44,8 @@ final class PigeonEnginePlatform implements EnginePlatform {
   };
 
   @override
-  Future<void> updateStatus(Status status) =>
-      host.updateStatus(statusMessage(status));
+  Future<void> updateStatus(Status status, WidgetModel widget) =>
+      host.updateStatus(statusMessage(status, widget: widget));
 }
 
 p.OverlayCommand overlayCommand(
@@ -60,13 +61,15 @@ p.OverlayCommand overlayCommand(
   fullScreen: fullScreen,
 );
 
-p.StatusMessage statusMessage(Status status) => p.StatusMessage(
-  statusJson: jsonEncode(status.toJson()),
-  headline: status.headline,
-  compactText: status.compactText,
-  breaksEnabled: status.breaksEnabled,
-  canStartBreakNow: status.canStartBreakNow,
-);
+p.StatusMessage statusMessage(Status status, {WidgetModel? widget}) =>
+    p.StatusMessage(
+      statusJson: jsonEncode(status.toJson()),
+      widgetJson: widget == null ? null : jsonEncode(widget.toJson()),
+      headline: status.headline,
+      compactText: status.compactText,
+      breaksEnabled: status.breaksEnabled,
+      canStartBreakNow: status.canStartBreakNow,
+    );
 
 /// Table 4.3: keyguard locked means `locked`, otherwise `active`.
 IdleState idleOf(p.DeviceState state) =>

@@ -9,6 +9,7 @@ import 'package:blink/application/settings_repository.dart';
 import 'package:blink/domain/engine_io.dart';
 import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
+import 'package:blink/domain/widget_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final class _Platform implements EnginePlatform {
@@ -18,7 +19,7 @@ final class _Platform implements EnginePlatform {
   Future<void> perform(Effect effect) async => effects.add(effect);
 
   @override
-  Future<void> updateStatus(Status status) async {}
+  Future<void> updateStatus(Status status, WidgetModel widget) async {}
 }
 
 void main() {

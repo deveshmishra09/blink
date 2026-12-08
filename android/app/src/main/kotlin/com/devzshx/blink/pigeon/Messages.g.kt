@@ -292,6 +292,8 @@ data class OverlayCommand (
  */
 data class StatusMessage (
   val statusJson: String,
+  /** The home-screen widgets' model (domain/widget_model.dart), as JSON. */
+  val widgetJson: String? = null,
   val headline: String,
   val compactText: String? = null,
   val breaksEnabled: Boolean,
@@ -301,16 +303,18 @@ data class StatusMessage (
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): StatusMessage {
       val statusJson = pigeonVar_list[0] as String
-      val headline = pigeonVar_list[1] as String
-      val compactText = pigeonVar_list[2] as String?
-      val breaksEnabled = pigeonVar_list[3] as Boolean
-      val canStartBreakNow = pigeonVar_list[4] as Boolean
-      return StatusMessage(statusJson, headline, compactText, breaksEnabled, canStartBreakNow)
+      val widgetJson = pigeonVar_list[1] as String?
+      val headline = pigeonVar_list[2] as String
+      val compactText = pigeonVar_list[3] as String?
+      val breaksEnabled = pigeonVar_list[4] as Boolean
+      val canStartBreakNow = pigeonVar_list[5] as Boolean
+      return StatusMessage(statusJson, widgetJson, headline, compactText, breaksEnabled, canStartBreakNow)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       statusJson,
+      widgetJson,
       headline,
       compactText,
       breaksEnabled,
@@ -325,12 +329,13 @@ data class StatusMessage (
       return true
     }
     val other = other as StatusMessage
-    return MessagesPigeonUtils.deepEquals(this.statusJson, other.statusJson) && MessagesPigeonUtils.deepEquals(this.headline, other.headline) && MessagesPigeonUtils.deepEquals(this.compactText, other.compactText) && MessagesPigeonUtils.deepEquals(this.breaksEnabled, other.breaksEnabled) && MessagesPigeonUtils.deepEquals(this.canStartBreakNow, other.canStartBreakNow)
+    return MessagesPigeonUtils.deepEquals(this.statusJson, other.statusJson) && MessagesPigeonUtils.deepEquals(this.widgetJson, other.widgetJson) && MessagesPigeonUtils.deepEquals(this.headline, other.headline) && MessagesPigeonUtils.deepEquals(this.compactText, other.compactText) && MessagesPigeonUtils.deepEquals(this.breaksEnabled, other.breaksEnabled) && MessagesPigeonUtils.deepEquals(this.canStartBreakNow, other.canStartBreakNow)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + MessagesPigeonUtils.deepHash(this.statusJson)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.widgetJson)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.headline)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.compactText)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.breaksEnabled)
@@ -338,7 +343,7 @@ data class StatusMessage (
     return result
   }
   override fun toString(): String {
-    return "StatusMessage(statusJson=$statusJson, headline=$headline, compactText=$compactText, breaksEnabled=$breaksEnabled, canStartBreakNow=$canStartBreakNow)"
+    return "StatusMessage(statusJson=$statusJson, widgetJson=$widgetJson, headline=$headline, compactText=$compactText, breaksEnabled=$breaksEnabled, canStartBreakNow=$canStartBreakNow)"
   }
 }
 
@@ -1642,6 +1647,16 @@ interface SystemApi {
    */
   fun promptState(): String?
   fun savePromptState(json: String)
+  /** Whether the launcher lets apps add widgets (requestPinAppWidget). */
+  fun canPinWidgets(): Boolean
+  /**
+   * Asks the launcher to add widget [kind] (NEXT, MASCOT, BAR, QUIET,
+   * TOGGLE or DAY); false when it refused. The launcher shows its own
+   * confirmation.
+   */
+  fun pinWidget(kind: String): Boolean
+  /** One entry per widget on the home screen, by kind. */
+  fun placedWidgets(): List<String>
 
   companion object {
     /** The codec used by SystemApi. */
@@ -1861,6 +1876,53 @@ interface SystemApi {
             val wrapped: List<Any?> = try {
               api.savePromptState(jsonArg)
               listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.canPinWidgets$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.canPinWidgets())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.pinWidget$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val kindArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              listOf(api.pinWidget(kindArg))
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.placedWidgets$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.placedWidgets())
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A · Next break, 1×1: the arc and the minutes. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg_light" android:importantForAccessibility="no" />
+  <ImageView android:id="@+id/arc" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="6dp" android:importantForAccessibility="no" />
+  <TextView android:id="@+id/big" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+    android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:text="12" android:textColor="#FF09090B" android:textSize="20sp" />
+</FrameLayout>

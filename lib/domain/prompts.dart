@@ -1,4 +1,5 @@
-/// In-app reminders: rate Blink, and set its battery use to Unrestricted.
+/// In-app reminders: set battery use to Unrestricted, add a home-screen
+/// widget, and rate Blink.
 ///
 /// Pure rules, no Flutter: [duePrompt] says which prompt, if any, to show
 /// now, from the saved [PromptState], the current permission state and the
@@ -7,16 +8,18 @@
 /// permission state read at that moment, never a cached answer.
 library;
 
-enum PromptKind { battery, rate }
+enum PromptKind { battery, widgets, rate }
 
 /// How long a prompt waits after "Remind me later", and after its action
 /// when the condition may still hold (battery opened but not allowed).
 const batterySnooze = Duration(days: 7);
 const rateSnooze = Duration(days: 14);
+const widgetsSnooze = Duration(days: 14);
 
 /// The first prompt waits this long after Blink was first set up.
 const batteryFirstDelay = Duration(days: 2);
 const rateFirstDelay = Duration(days: 7);
+const widgetsFirstDelay = Duration(days: 3);
 
 /// Rate also needs Blink opened on this many different days.
 const rateMinDaysUsed = 5;
@@ -57,6 +60,7 @@ final class PromptState {
     this.daysUsed = 0,
     this.lastShown,
     this.battery = const PromptRecord(),
+    this.widgets = const PromptRecord(),
     this.rate = const PromptRecord(),
   });
 
@@ -71,10 +75,12 @@ final class PromptState {
   final DateTime? lastShown;
 
   final PromptRecord battery;
+  final PromptRecord widgets;
   final PromptRecord rate;
 
   PromptRecord recordOf(PromptKind k) => switch (k) {
     PromptKind.battery => battery,
+    PromptKind.widgets => widgets,
     PromptKind.rate => rate,
   };
 
@@ -84,6 +90,7 @@ final class PromptState {
     int? daysUsed,
     DateTime? lastShown,
     PromptRecord? battery,
+    PromptRecord? widgets,
     PromptRecord? rate,
   }) => PromptState(
     firstSeen: firstSeen ?? this.firstSeen,
@@ -91,11 +98,13 @@ final class PromptState {
     daysUsed: daysUsed ?? this.daysUsed,
     lastShown: lastShown ?? this.lastShown,
     battery: battery ?? this.battery,
+    widgets: widgets ?? this.widgets,
     rate: rate ?? this.rate,
   );
 
   PromptState withRecord(PromptKind k, PromptRecord r) => switch (k) {
     PromptKind.battery => copyWith(battery: r),
+    PromptKind.widgets => copyWith(widgets: r),
     PromptKind.rate => copyWith(rate: r),
   };
 
@@ -105,6 +114,7 @@ final class PromptState {
     'daysUsed': daysUsed,
     'lastShown': lastShown?.millisecondsSinceEpoch,
     'battery': battery.toJson(),
+    'widgets': widgets.toJson(),
     'rate': rate.toJson(),
   };
 
@@ -122,6 +132,7 @@ final class PromptState {
       daysUsed: days is int ? days : 0,
       lastShown: time('lastShown'),
       battery: PromptRecord.fromJson(json['battery']),
+      widgets: PromptRecord.fromJson(json['widgets']),
       rate: PromptRecord.fromJson(json['rate']),
     );
   }
@@ -142,11 +153,13 @@ PromptState recordOpen(PromptState s, DateTime now) {
 }
 
 /// The prompt to show now, or null. Battery comes first: it protects the
-/// breaks themselves.
+/// breaks themselves; then widgets, then rate.
 ///
 /// - battery: only while Blink is not exempt from battery optimisation and
 ///   not Restricted (Restricted has its own Home warning, which cannot be
 ///   turned off), [batteryFirstDelay] after [PromptState.firstSeen].
+/// - widgets: [widgetsFirstDelay] after first seen, only while no Blink
+///   widget is on the home screen and the launcher can add one.
 /// - rate: [rateFirstDelay] after first seen and [rateMinDaysUsed] days of
 ///   use.
 /// - neither during a break, nor within [promptGap] of the last prompt, nor
@@ -156,6 +169,8 @@ PromptKind? duePrompt(
   required DateTime now,
   required bool batteryExempt,
   required bool batteryRestricted,
+  bool hasWidget = true,
+  bool canPinWidgets = false,
   bool onBreak = false,
 }) {
   final first = s.firstSeen;
@@ -171,6 +186,12 @@ PromptKind? duePrompt(
       now.difference(first) >= batteryFirstDelay) {
     return PromptKind.battery;
   }
+  if (!hasWidget &&
+      canPinWidgets &&
+      open(s.widgets) &&
+      now.difference(first) >= widgetsFirstDelay) {
+    return PromptKind.widgets;
+  }
   if (open(s.rate) &&
       s.daysUsed >= rateMinDaysUsed &&
       now.difference(first) >= rateFirstDelay) {
@@ -178,6 +199,11 @@ PromptKind? duePrompt(
   }
   return null;
 }
+
+/// A Blink widget is on the home screen: the widgets prompt is done for
+/// good, even if the widget is removed later (the user knows they exist).
+PromptState notePlacedWidget(PromptState s) =>
+    s.widgets.never ? s : s.copyWith(widgets: const PromptRecord(never: true));
 
 enum PromptAnswer { action, later, never }
 
@@ -189,11 +215,16 @@ PromptState answerPrompt(
   PromptAnswer answer,
   DateTime now,
 ) {
-  final snooze = kind == PromptKind.battery ? batterySnooze : rateSnooze;
+  final snooze = switch (kind) {
+    PromptKind.battery => batterySnooze,
+    PromptKind.widgets => widgetsSnooze,
+    PromptKind.rate => rateSnooze,
+  };
   final record = switch (answer) {
     PromptAnswer.never => const PromptRecord(never: true),
-    // Rating settles it; opening battery settings may not (the user can
-    // back out), so it asks again after the snooze if still not allowed.
+    // Rating settles it; opening battery settings or the widget sheet may
+    // not (the user can back out), so they ask again after the snooze if
+    // the condition still holds.
     PromptAnswer.action when kind == PromptKind.rate => const PromptRecord(
       never: true,
     ),

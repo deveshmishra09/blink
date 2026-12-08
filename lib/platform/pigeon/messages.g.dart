@@ -182,6 +182,7 @@ class OverlayCommand {
 class StatusMessage {
   StatusMessage({
     required this.statusJson,
+    this.widgetJson,
     required this.headline,
     this.compactText,
     required this.breaksEnabled,
@@ -189,6 +190,9 @@ class StatusMessage {
   });
 
   String statusJson;
+
+  /// The home-screen widgets' model (domain/widget_model.dart), as JSON.
+  String? widgetJson;
 
   String headline;
 
@@ -201,6 +205,7 @@ class StatusMessage {
   List<Object?> _toList() {
     return <Object?>[
       statusJson,
+      widgetJson,
       headline,
       compactText,
       breaksEnabled,
@@ -216,10 +221,11 @@ class StatusMessage {
     result as List<Object?>;
     return StatusMessage(
       statusJson: result[0]! as String,
-      headline: result[1]! as String,
-      compactText: result[2] as String?,
-      breaksEnabled: result[3]! as bool,
-      canStartBreakNow: result[4]! as bool,
+      widgetJson: result[1] as String?,
+      headline: result[2]! as String,
+      compactText: result[3] as String?,
+      breaksEnabled: result[4]! as bool,
+      canStartBreakNow: result[5]! as bool,
     );
   }
 
@@ -233,6 +239,7 @@ class StatusMessage {
       return true;
     }
     return _deepEquals(statusJson, other.statusJson) &&
+        _deepEquals(widgetJson, other.widgetJson) &&
         _deepEquals(headline, other.headline) &&
         _deepEquals(compactText, other.compactText) &&
         _deepEquals(breaksEnabled, other.breaksEnabled) &&
@@ -245,7 +252,7 @@ class StatusMessage {
 
   @override
   String toString() {
-    return 'StatusMessage(statusJson: $statusJson, headline: $headline, compactText: $compactText, breaksEnabled: $breaksEnabled, canStartBreakNow: $canStartBreakNow)';
+    return 'StatusMessage(statusJson: $statusJson, widgetJson: $widgetJson, headline: $headline, compactText: $compactText, breaksEnabled: $breaksEnabled, canStartBreakNow: $canStartBreakNow)';
   }
 }
 
@@ -1929,6 +1936,67 @@ class SystemApi {
       pigeonVar_channelName,
       isNullValid: true,
     );
+  }
+
+  /// Whether the launcher lets apps add widgets (requestPinAppWidget).
+  Future<bool> canPinWidgets() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.canPinWidgets$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Asks the launcher to add widget [kind] (NEXT, MASCOT, BAR, QUIET,
+  /// TOGGLE or DAY); false when it refused. The launcher shows its own
+  /// confirmation.
+  Future<bool> pinWidget(String kind) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.pinWidget$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[kind],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// One entry per widget on the home screen, by kind.
+  Future<List<String>> placedWidgets() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.placedWidgets$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
   }
 }
 

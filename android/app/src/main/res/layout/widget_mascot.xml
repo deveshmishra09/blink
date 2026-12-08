@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B · Mascot (2×2): awake while breaks run, asleep when paused. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/widget_bg_light" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:orientation="vertical" android:padding="12dp">
+        <ImageView android:id="@+id/mascot" android:layout_width="88dp" android:layout_height="88dp"
+            android:scaleType="fitCenter" android:src="@drawable/widget_mascot_awake" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
+            android:text="Next at 14:32" android:textColor="#FF09090B" android:textSize="14sp" />
+        <TextView android:id="@+id/sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:maxLines="1" android:ellipsize="end"
+            android:text="Tap me for a break" android:textColor="#FF71717A" android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>

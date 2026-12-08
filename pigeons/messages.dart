@@ -44,9 +44,13 @@ class StatusMessage {
     required this.breaksEnabled,
     required this.canStartBreakNow,
     this.compactText,
+    this.widgetJson,
   });
 
   String statusJson;
+
+  /// The home-screen widgets' model (domain/widget_model.dart), as JSON.
+  String? widgetJson;
   String headline;
   String? compactText;
   bool breaksEnabled;
@@ -312,6 +316,17 @@ abstract class SystemApi {
   String? promptState();
 
   void savePromptState(String json);
+
+  /// Whether the launcher lets apps add widgets (requestPinAppWidget).
+  bool canPinWidgets();
+
+  /// Asks the launcher to add widget [kind] (NEXT, MASCOT, BAR, QUIET,
+  /// TOGGLE or DAY); false when it refused. The launcher shows its own
+  /// confirmation.
+  bool pinWidget(String kind);
+
+  /// One entry per widget on the home screen, by kind.
+  List<String> placedWidgets();
 }
 
 // ---- Overlay engine to its window (OverlayController) ------------------

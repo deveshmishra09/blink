@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- C · Quick bar, 2×1: the line and Start. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bar_light" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="6dp">
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:text="Next break in 12 min" android:textColor="#FF09090B" android:textSize="13sp" />
+    <FrameLayout android:id="@+id/pause" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="6dp" android:contentDescription="Resume breaks" android:visibility="gone">
+      <ImageView android:id="@+id/pause_bg" android:tint="#FFF4F4F5" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+      <ImageView android:id="@+id/pause_icon" android:tint="#FF18181B" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/start" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginStart="6dp" android:contentDescription="Start break now">
+      <ImageView android:id="@+id/start_bg" android:tint="#FFA9C2A0" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+      <ImageView android:id="@+id/start_icon" android:tint="#FF11200F" android:layout_width="18dp" android:layout_height="18dp" android:layout_gravity="center" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+    </FrameLayout>
+  </LinearLayout>
+</FrameLayout>

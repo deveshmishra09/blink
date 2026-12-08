@@ -6,6 +6,7 @@ import '../domain/engine_io.dart';
 import '../domain/idle_state.dart';
 import '../domain/settings.dart';
 import '../domain/status.dart';
+import '../domain/widget_model.dart';
 import 'logger.dart';
 import 'runtime_snapshot.dart';
 import 'settings_repository.dart';
@@ -15,7 +16,8 @@ import 'settings_repository.dart';
 abstract interface class EnginePlatform {
   Future<void> perform(Effect effect);
 
-  Future<void> updateStatus(Status status);
+  /// [widget] is what the home-screen widgets show (domain/widget_model).
+  Future<void> updateStatus(Status status, WidgetModel widget);
 }
 
 typedef PeriodicTimerFactory = Timer Function(
@@ -56,6 +58,7 @@ final class EngineDriver {
   bool _interactive = false;
   Timer? _ticker;
   Status? _status;
+  WidgetModel? _widget;
   Map<String, Object?>? _lastSavedRuntime;
   DateTime? _lastRuntimeSaveAt;
   Future<void> _queue = Future.value();
@@ -234,11 +237,15 @@ final class EngineDriver {
   }
 
   Future<void> _publishStatus() async {
-    final next = computeStatus(_state, _settings, _clock(), idle: _idle);
-    if (next == _status) return;
+    final now = _clock();
+    final next = computeStatus(_state, _settings, now, idle: _idle);
+    final widget = widgetModelOf(next, _settings, now);
+    if (next == _status && widget == _widget) return;
+    final changed = next != _status;
     _status = next;
-    _statusController.add(next);
-    await platform.updateStatus(next);
+    _widget = widget;
+    if (changed) _statusController.add(next);
+    await platform.updateStatus(next, widget);
   }
 
   Future<void> _saveSettings() => settingsRepository.save(storedSettings);

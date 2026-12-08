@@ -11,6 +11,7 @@ import 'package:blink/domain/break_state.dart';
 import 'package:blink/domain/engine_io.dart';
 import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
+import 'package:blink/domain/widget_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final class FakePlatform implements EnginePlatform {
@@ -24,7 +25,8 @@ final class FakePlatform implements EnginePlatform {
   }
 
   @override
-  Future<void> updateStatus(Status status) async => calls.add(status);
+  Future<void> updateStatus(Status status, WidgetModel widget) async =>
+      calls.add(status);
 }
 
 final class FakeTimer implements Timer {
@@ -328,5 +330,5 @@ final class _ThrowingPlatform implements EnginePlatform {
       throw StateError('overlay unavailable');
 
   @override
-  Future<void> updateStatus(Status status) async {}
+  Future<void> updateStatus(Status status, WidgetModel widget) async {}
 }

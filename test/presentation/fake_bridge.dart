@@ -164,6 +164,24 @@ final class FakeBridge implements UiBridge {
 
   @override
   Future<void> savePromptState(PromptState state) async => prompts = state;
+
+  /// Home-screen widgets: whether pinning works, and the kinds placed.
+  bool canPin = true;
+  List<String> placed = ['NEXT'];
+
+  @override
+  Future<bool> canPinWidgets() async => canPin;
+
+  @override
+  Future<bool> pinWidget(String kind) async {
+    calls.add('pinWidget $kind');
+    // As if the user confirmed in the launcher's dialog.
+    placed = [...placed, kind];
+    return true;
+  }
+
+  @override
+  Future<List<String>> placedWidgets() async => placed;
 }
 
 /// Pumps [child] (or the whole app) with [bridge].

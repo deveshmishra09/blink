@@ -11,6 +11,7 @@ import 'package:blink/domain/engine_io.dart';
 import 'package:blink/domain/idle_state.dart';
 import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
+import 'package:blink/domain/widget_model.dart';
 import 'package:blink/platform/engine_platform.dart';
 import 'package:blink/platform/pigeon/messages.g.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
@@ -86,15 +87,17 @@ void main() {
     ]) {
       await platform.perform(e);
     }
+    const status = Status(
+      lines: ['Next break in 5 minutes'],
+      headline: 'Next break in 5 minutes',
+      compactText: '5m',
+      breaksEnabled: true,
+      havingBreak: false,
+      canStartBreakNow: true,
+    );
     await platform.updateStatus(
-      const Status(
-        lines: ['Next break in 5 minutes'],
-        headline: 'Next break in 5 minutes',
-        compactText: '5m',
-        breaksEnabled: true,
-        havingBreak: false,
-        canStartBreakNow: true,
-      ),
+      status,
+      widgetModelOf(status, Settings.defaults, DateTime(2026, 12, 8, 10)),
     );
     expect(host.calls, [
       'show strip false',

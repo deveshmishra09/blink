@@ -134,4 +134,55 @@ void main() {
     expect(back.toJson(), s.toJson());
     expect(PromptState.fromJson('nope').toJson(), const PromptState().toJson());
   });
+
+  group('widgets', () {
+    final at = t0.add(widgetsFirstDelay);
+    PromptKind? w(
+      PromptState st,
+      DateTime now, {
+      bool has = false,
+      bool pin = true,
+    }) => duePrompt(
+      st,
+      now: now,
+      batteryExempt: true,
+      batteryRestricted: false,
+      hasWidget: has,
+      canPinWidgets: pin,
+    );
+
+    test(
+      'three days in, while no widget is placed and the launcher can add one',
+      () {
+        expect(w(seen, at.subtract(const Duration(hours: 1))), isNull);
+        expect(w(seen, at), PromptKind.widgets);
+        expect(w(seen, at, has: true), isNull);
+        expect(w(seen, at, pin: false), isNull);
+      },
+    );
+
+    test('Later or Choose waits fourteen days', () {
+      for (final a in [PromptAnswer.later, PromptAnswer.action]) {
+        final st = answerPrompt(seen, PromptKind.widgets, a, at);
+        expect(w(st, at.add(const Duration(days: 13))), isNull);
+        expect(w(st, at.add(widgetsSnooze)), PromptKind.widgets);
+      }
+    });
+
+    test('once a widget was placed, never again, even if removed', () {
+      final st = notePlacedWidget(seen);
+      expect(st.widgets.never, isTrue);
+      expect(w(st, at.add(const Duration(days: 400))), isNull);
+    });
+
+    test("Don't show again holds with no widget placed", () {
+      final st = answerPrompt(seen, PromptKind.widgets, PromptAnswer.never, at);
+      expect(w(st, at.add(const Duration(days: 400))), isNull);
+    });
+
+    test('comes before rate', () {
+      final st = seen.copyWith(daysUsed: 9);
+      expect(w(st, t0.add(const Duration(days: 9))), PromptKind.widgets);
+    });
+  });
 }

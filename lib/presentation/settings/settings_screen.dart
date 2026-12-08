@@ -7,6 +7,7 @@ import '../../platform/ui_bridge.dart' show Permissions;
 import '../../vendor/portal_labs/disclosure_switch/disclosure_switch.dart';
 import '../about/about_screen.dart';
 import '../edit.dart';
+import '../home/widget_sheet.dart';
 import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
@@ -174,6 +175,12 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Status text',
               subtitle: d.trayTextEnabled ? _trayLabels[d.trayTextMode] : 'Off',
               onTap: () => pushPage(context, const StatusTextPage()),
+            ),
+            BlinkListRow(
+              icon: Icons.widgets_outlined,
+              title: 'Home screen widgets',
+              subtitle: 'Next break at a glance',
+              onTap: () => showWidgetSheet(context, ref),
             ),
             BlinkListRow(
               icon: Icons.layers,

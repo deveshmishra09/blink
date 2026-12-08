@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A · Next break (2×2): the arc fills toward the break; Start now. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/widget_bg_light" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/arc" android:layout_width="120dp" android:layout_height="120dp"
+        android:layout_gravity="center_horizontal|top" android:layout_marginTop="10dp" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal|top" android:layout_marginTop="44dp"
+        android:gravity="center_horizontal" android:orientation="vertical">
+        <TextView android:id="@+id/big" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:letterSpacing="-0.04"
+            android:text="12" android:textColor="#FF09090B" android:textSize="38sp" />
+        <TextView android:id="@+id/cap" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="min to break" android:textColor="#FF71717A" android:textSize="11sp" />
+    </LinearLayout>
+    <FrameLayout android:id="@+id/btn" android:layout_width="wrap_content" android:layout_height="30dp"
+        android:layout_gravity="center_horizontal|bottom" android:layout_marginBottom="12dp">
+        <ImageView android:id="@+id/btn_bg" android:tint="#FF18181B" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="fitXY" android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/btn_text" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp"
+            android:text="Start now" android:textColor="#FFFAFAFA" android:textSize="12sp" />
+    </FrameLayout>
+</FrameLayout>

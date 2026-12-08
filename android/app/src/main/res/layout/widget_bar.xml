@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- C · Quick bar (4×1): next break, pause 1 hour, start now. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/widget_bar_light" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="20dp" android:paddingEnd="8dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
+                android:text="Next break in 12 min" android:textColor="#FF09090B" android:textSize="15sp" />
+            <TextView android:id="@+id/sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end"
+                android:text="Every 20 min · 20 s" android:textColor="#FF71717A" android:textSize="12sp" />
+        </LinearLayout>
+        <FrameLayout android:id="@+id/pause" android:layout_width="44dp" android:layout_height="44dp"
+            android:layout_marginStart="8dp" android:contentDescription="Pause breaks for 1 hour">
+            <ImageView android:id="@+id/pause_bg" android:tint="#FFF4F4F5" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/pause_icon" android:tint="#FF18181B" android:layout_width="18dp" android:layout_height="18dp"
+                android:layout_gravity="center" android:src="@drawable/ic_w_pause" android:importantForAccessibility="no" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/start" android:layout_width="56dp" android:layout_height="56dp"
+            android:layout_marginStart="8dp" android:contentDescription="Start break now">
+            <ImageView android:id="@+id/start_bg" android:tint="#FFA9C2A0" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/start_icon" android:tint="#FF11200F" android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_gravity="center" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

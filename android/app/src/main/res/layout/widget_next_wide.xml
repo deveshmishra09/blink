@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A · Next break, wide: the arc on the left, the words and Start now on the right. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg_light" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+    <FrameLayout android:layout_width="112dp" android:layout_height="112dp">
+      <ImageView android:id="@+id/arc" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center_horizontal" android:orientation="vertical">
+        <TextView android:id="@+id/big" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:text="12" android:textColor="#FF09090B" android:textSize="34sp" />
+        <TextView android:id="@+id/cap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="min to break" android:textColor="#FF71717A" android:textSize="10sp" />
+      </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="14dp" android:orientation="vertical">
+      <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" android:text="Next break in 12 min" android:textColor="#FF09090B" android:textSize="15sp" />
+      <TextView android:id="@+id/sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:maxLines="1" android:ellipsize="end" android:text="Every 20 min · 20 s" android:textColor="#FF71717A" android:textSize="12sp" />
+      <FrameLayout android:id="@+id/btn" android:layout_width="wrap_content" android:layout_height="34dp">
+  <ImageView android:id="@+id/btn_bg" android:tint="#FF18181B" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_fill_pill" android:importantForAccessibility="no" />
+  <TextView android:id="@+id/btn_text" android:layout_width="wrap_content" android:layout_height="match_parent" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="Start now" android:textColor="#FFFAFAFA" android:textSize="12sp" />
+</FrameLayout>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

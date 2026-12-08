@@ -99,6 +99,37 @@ Checks still done by hand:
   posts "Blink stopped" when Android refuses. Hard to force without root;
   see issue #32 for the emulator runs.
 
+### Home-screen widgets (by hand, emulator or a spare phone)
+
+Debug builds add a hook to place a widget without dragging it from the
+launcher (the launcher still asks to confirm):
+
+```bash
+adb shell am start -n com.devzshx.blink/.MainActivity --es debugPinWidget NEXT
+# NEXT, MASCOT, BAR, QUIET, TOGGLE or DAY; then tap "Add to home screen"
+```
+
+Check, for each widget:
+
+- Counting: minutes go down once a minute; A's arc grows.
+- Buttons work without opening Blink: Start now (A, B, C), pause 1 hour
+  (C), 30 min / 1 hour / today (D), on/off (E), Off today / Turn on (F).
+  Every widget changes together.
+- Paused, Off today, outside working hours and a break in progress each
+  read right (see test/domain/widget_model_test.dart for the words).
+- Stop Blink: every widget says Blink stopped · Tap to open; Open brings
+  the service back and the widgets refresh.
+- Resize each one (touch and hold, drag the handles): 1×1, one row (4×1),
+  2×2 and 4×2 each get their own layout.
+- Blink's Theme Light / Dark / Device and the Highlight colour redraw them
+  at once; Device follows the phone's dark mode.
+- Settings › Home screen widgets: the sheet lists all six, marks the ones
+  placed, and the one tapped goes to the launcher's dialog; after Add,
+  Blink shows Widget added. Check portrait and landscape.
+
+Use the emulator for these: adding widgets rearranges a real phone's home
+screen.
+
 ### Results
 
 Full logs and steps per run: `docs/device-tests/`.
@@ -106,6 +137,11 @@ Full logs and steps per run: `docs/device-tests/`.
 | Date | Phone | Android | recents | clean | crash | restricted | Close/Stop |
 |---|---|---|---|---|---|---|---|
 | 2026-12-08 | Samsung S23 Ultra (SM-S918B) | 17, One UI 9 | PASS | PASS | PASS | PASS (after fix) | PASS ×3 |
+
+Widgets: 2026-12-09, emulator `blink_api36` (Android 16, Pixel launcher):
+all six placed, every button, paused / off today / outside hours / break /
+stopped states, resizing to each layout, light and dark, the widget sheet
+in portrait and landscape with the Widget added confirmation: PASS.
 
 Found on the S23: before the fix, a Restricted app's restart ran as a
 plain background service and Android stopped it "due to app idle" about
