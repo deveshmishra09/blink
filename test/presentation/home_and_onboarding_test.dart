@@ -18,6 +18,7 @@ void main() {
         notifications: false,
         overlay: false,
         batteryExempt: true,
+        batteryRestricted: false,
       ),
     );
     await pumpWith(tester, bridge);
@@ -53,7 +54,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('A few permissions'), findsOneWidget);
-    expect(find.text('Two permissions needed'), findsOneWidget);
+    expect(find.text('Permissions needed'), findsOneWidget);
     expect(find.text('Needed to show breaks'), findsOneWidget);
     expect(find.text('Not now'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Allow Notifications'));
@@ -63,6 +64,7 @@ void main() {
       notifications: true,
       overlay: true,
       batteryExempt: true,
+      batteryRestricted: false,
     );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -178,6 +180,25 @@ void main() {
     );
   });
 
+  testWidgets('Home warns when battery use is Restricted', (tester) async {
+    final bridge = FakeBridge(
+      perms: (
+        notificationsRequired: true,
+        notifications: true,
+        overlay: true,
+        batteryExempt: false,
+        batteryRestricted: true,
+      ),
+    );
+    await pumpWith(tester, bridge);
+    expect(find.text('Allow battery use'), findsOneWidget);
+    await tester.tap(find.text('Allow battery use'));
+    await tester.pump();
+    expect(find.text('Battery is Restricted'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1300));
+    expect(bridge.calls, contains('openBatterySettings'));
+  });
+
   testWidgets('FR-UI-4 Home asks for a missing overlay permission', (
     tester,
   ) async {
@@ -187,6 +208,7 @@ void main() {
         notifications: true,
         overlay: false,
         batteryExempt: true,
+        batteryRestricted: false,
       ),
     );
     await pumpWith(tester, bridge);

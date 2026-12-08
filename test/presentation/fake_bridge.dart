@@ -30,6 +30,7 @@ final class FakeBridge implements UiBridge {
       notifications: true,
       overlay: true,
       batteryExempt: true,
+      batteryRestricted: false,
     ),
     this.route = 'home',
   });
@@ -102,6 +103,7 @@ final class FakeBridge implements UiBridge {
       notifications: true,
       overlay: perms.overlay,
       batteryExempt: perms.batteryExempt,
+      batteryRestricted: perms.batteryRestricted,
     );
     return true;
   }

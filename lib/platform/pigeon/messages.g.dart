@@ -309,6 +309,7 @@ class PermissionState {
     required this.notifications,
     required this.overlay,
     required this.batteryExempt,
+    required this.batteryRestricted,
   });
 
   /// Android 13 and later ask for notification permission at run time.
@@ -320,12 +321,16 @@ class PermissionState {
 
   bool batteryExempt;
 
+  /// Battery use set to Restricted (Samsung: deep sleeping): Android will not let Blink run in the background.
+  bool batteryRestricted;
+
   List<Object?> _toList() {
     return <Object?>[
       notificationsRequired,
       notifications,
       overlay,
       batteryExempt,
+      batteryRestricted,
     ];
   }
 
@@ -340,6 +345,7 @@ class PermissionState {
       notifications: result[1]! as bool,
       overlay: result[2]! as bool,
       batteryExempt: result[3]! as bool,
+      batteryRestricted: result[4]! as bool,
     );
   }
 
@@ -355,7 +361,8 @@ class PermissionState {
     return _deepEquals(notificationsRequired, other.notificationsRequired) &&
         _deepEquals(notifications, other.notifications) &&
         _deepEquals(overlay, other.overlay) &&
-        _deepEquals(batteryExempt, other.batteryExempt);
+        _deepEquals(batteryExempt, other.batteryExempt) &&
+        _deepEquals(batteryRestricted, other.batteryRestricted);
   }
 
   @override
@@ -364,7 +371,7 @@ class PermissionState {
 
   @override
   String toString() {
-    return 'PermissionState(notificationsRequired: $notificationsRequired, notifications: $notifications, overlay: $overlay, batteryExempt: $batteryExempt)';
+    return 'PermissionState(notificationsRequired: $notificationsRequired, notifications: $notifications, overlay: $overlay, batteryExempt: $batteryExempt, batteryRestricted: $batteryRestricted)';
   }
 }
 

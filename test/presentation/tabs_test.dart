@@ -432,6 +432,7 @@ void main() {
           notifications: true,
           overlay: false,
           batteryExempt: true,
+          batteryRestricted: false,
         ),
       );
       await pumpWith(tester, bridge, child: const SettingsScreen());

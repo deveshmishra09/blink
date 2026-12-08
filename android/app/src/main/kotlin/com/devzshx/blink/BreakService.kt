@@ -1,5 +1,6 @@
 package com.devzshx.blink
 
+import android.app.ActivityManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -45,8 +46,10 @@ class BreakService : Service() {
     goForeground(null)
     state.wasRunning = true
     state.quit = false
-    state.stoppedNoticePosted = false
-    notifier.cancelStoppedNotice()
+    if (!refusedForeground) {
+      state.stoppedNoticePosted = false
+      notifier.cancelStoppedNotice()
+    }
     Watchdog.schedule(this)
 
     sounds = SoundPlayer(this)
@@ -73,11 +76,16 @@ class BreakService : Service() {
     app.hub.attachEngine(messenger)
     monitor.start()
     Log.i(TAG, "Service created")
+    if (refusedForeground) stopRefused()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // Every startForegroundService call must be answered with startForeground.
     goForeground(app.hub.lastStatus)
+    if (refusedForeground) {
+      stopRefused()
+      return START_NOT_STICKY
+    }
     val action = intent?.getStringExtra(EXTRA_CONTROL)
     if (action != null) {
       val minutes = if (intent.hasExtra(EXTRA_MINUTES)) intent.getIntExtra(EXTRA_MINUTES, 0).toLong() else null
@@ -87,6 +95,11 @@ class BreakService : Service() {
   }
 
   override fun onDestroy() {
+    // Android stops a Restricted app's service soon after its screen closes: say so, once, unless the user quit.
+    if (!state.quit && !refusedForeground && backgroundStartRefused() && !state.stoppedNoticePosted) {
+      notifier.stoppedNotice(restricted = true)
+      state.stoppedNoticePosted = true
+    }
     monitor.stop()
     overlay.hide()
     media.release()
@@ -101,7 +114,18 @@ class BreakService : Service() {
 
   override fun onBind(intent: Intent?): IBinder? = null
 
+  /**
+   * Android refuses a foreground start, without an error, when the user has set Blink's battery use to Restricted
+   * (Samsung's "deep sleeping") and no Blink screen is open: the service would run unseen and be stopped as idle a
+   * minute later, so breaks would end without a word.
+   */
+  private var refusedForeground = false
+
   private fun goForeground(status: StatusMessage?) {
+    refusedForeground = backgroundStartRefused()
+    if (refusedForeground) {
+      Log.w(TAG, "Foreground start refused: battery use is Restricted")
+    }
     // A fresh start shows the status again, even if it was swiped away.
     ServiceState(this).statusDismissed = false
     ServiceCompat.startForeground(
@@ -114,6 +138,23 @@ class BreakService : Service() {
         0
       },
     )
+  }
+
+  private fun backgroundStartRefused(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+    val am = getSystemService(ActivityManager::class.java)
+    if (!am.isBackgroundRestricted) return false
+    val me = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+    return me.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+  }
+
+  /** Tells the user once, keeps wasRunning so a launch resumes, and stops without a restart. */
+  private fun stopRefused() {
+    if (!state.stoppedNoticePosted) {
+      notifier.stoppedNotice(restricted = true)
+      state.stoppedNoticePosted = true
+    }
+    stopSelf()
   }
 
   /** FR-BG-18: the engine has saved the quit; stop without restarting. */

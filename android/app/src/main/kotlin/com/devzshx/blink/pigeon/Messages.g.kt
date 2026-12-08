@@ -393,7 +393,9 @@ data class PermissionState (
   val notificationsRequired: Boolean,
   val notifications: Boolean,
   val overlay: Boolean,
-  val batteryExempt: Boolean
+  val batteryExempt: Boolean,
+  /** Battery use set to Restricted (Samsung: deep sleeping): Android will not let Blink run in the background. */
+  val batteryRestricted: Boolean
 )
  {
   companion object {
@@ -402,7 +404,8 @@ data class PermissionState (
       val notifications = pigeonVar_list[1] as Boolean
       val overlay = pigeonVar_list[2] as Boolean
       val batteryExempt = pigeonVar_list[3] as Boolean
-      return PermissionState(notificationsRequired, notifications, overlay, batteryExempt)
+      val batteryRestricted = pigeonVar_list[4] as Boolean
+      return PermissionState(notificationsRequired, notifications, overlay, batteryExempt, batteryRestricted)
     }
   }
   fun toList(): List<Any?> {
@@ -411,6 +414,7 @@ data class PermissionState (
       notifications,
       overlay,
       batteryExempt,
+      batteryRestricted,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -421,7 +425,7 @@ data class PermissionState (
       return true
     }
     val other = other as PermissionState
-    return MessagesPigeonUtils.deepEquals(this.notificationsRequired, other.notificationsRequired) && MessagesPigeonUtils.deepEquals(this.notifications, other.notifications) && MessagesPigeonUtils.deepEquals(this.overlay, other.overlay) && MessagesPigeonUtils.deepEquals(this.batteryExempt, other.batteryExempt)
+    return MessagesPigeonUtils.deepEquals(this.notificationsRequired, other.notificationsRequired) && MessagesPigeonUtils.deepEquals(this.notifications, other.notifications) && MessagesPigeonUtils.deepEquals(this.overlay, other.overlay) && MessagesPigeonUtils.deepEquals(this.batteryExempt, other.batteryExempt) && MessagesPigeonUtils.deepEquals(this.batteryRestricted, other.batteryRestricted)
   }
 
   override fun hashCode(): Int {
@@ -430,10 +434,11 @@ data class PermissionState (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.notifications)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.overlay)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.batteryExempt)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.batteryRestricted)
     return result
   }
   override fun toString(): String {
-    return "PermissionState(notificationsRequired=$notificationsRequired, notifications=$notifications, overlay=$overlay, batteryExempt=$batteryExempt)"
+    return "PermissionState(notificationsRequired=$notificationsRequired, notifications=$notifications, overlay=$overlay, batteryExempt=$batteryExempt, batteryRestricted=$batteryRestricted)"
   }
 }
 

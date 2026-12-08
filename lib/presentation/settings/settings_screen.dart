@@ -161,7 +161,7 @@ class SettingsScreen extends ConsumerWidget {
         BlinkList(
           children: [
             BlinkListRow(
-              icon: Icons.power_settings_new,
+              icon: Icons.restart_alt_rounded,
               title: 'Start at boot',
               trailing: BlinkToggle(
                 value: d.autoLaunch,
@@ -196,7 +196,7 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => pushPage(context, const AboutScreen()),
             ),
             const BlinkListRow(
-              icon: Icons.close_rounded,
+              icon: Icons.logout_rounded,
               title: 'Close',
               subtitle: 'Breaks keep running',
               onTap: SystemNavigator.pop,
@@ -305,7 +305,7 @@ String snoozeLabel(Settings d) {
 int missingPermissions(Permissions p, Settings d) => [
   p.notificationsRequired && !p.notifications,
   d.notificationType == NotificationType.popup && !p.overlay,
-  !p.batteryExempt,
+  !p.batteryExempt || p.batteryRestricted,
 ].where((x) => x).length;
 
 class _HighlightCircle extends StatelessWidget {
@@ -667,7 +667,9 @@ class PermissionsPage extends ConsumerWidget {
               BlinkListRow(
                 icon: Icons.battery_full,
                 title: 'Battery',
-                subtitle: 'Lets Blink restart',
+                subtitle: p.batteryRestricted
+                    ? 'Restricted: breaks can’t run'
+                    : 'Lets Blink restart',
                 trailing: state(
                   p.batteryExempt,
                   bridge.openBatterySettings,

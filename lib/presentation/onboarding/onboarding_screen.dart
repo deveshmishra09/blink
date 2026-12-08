@@ -50,7 +50,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         (d?.notificationType ?? NotificationType.popup) !=
             NotificationType.popup ||
         p.overlay;
-    return notifications && overlay;
+    // Restricted battery use would stop Blink in the background: it blocks too.
+    return notifications && overlay && !p.batteryRestricted;
   }
 
   /// The next step still needed, re-checked from current permissions.
@@ -79,7 +80,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         setState(() => _denials++);
         BlinkToast.warning(
           context,
-          'Two permissions needed',
+          'Permissions needed',
           'Allow the ones in red',
         );
         return;
@@ -472,12 +473,14 @@ class _PermissionsCard extends ConsumerWidget {
           ),
         ),
       row(
-        needed: false,
+        needed: p?.batteryRestricted ?? false,
         granted: p?.batteryExempt ?? false,
         child: BlinkListRow(
           icon: Icons.battery_full,
           title: 'Unrestricted battery',
-          subtitle: 'Recommended: lets Blink restart',
+          subtitle: (p?.batteryRestricted ?? false)
+              ? 'Restricted: breaks can’t run'
+              : 'Recommended: lets Blink restart',
           trailing: state(
             p?.batteryExempt ?? false,
             bridge.openBatterySettings,

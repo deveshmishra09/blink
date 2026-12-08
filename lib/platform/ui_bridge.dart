@@ -11,6 +11,7 @@ typedef Permissions = ({
   bool notifications,
   bool overlay,
   bool batteryExempt,
+  bool batteryRestricted,
 });
 
 typedef AppVersion = ({
@@ -149,6 +150,7 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
       notifications: s.notifications,
       overlay: s.overlay,
       batteryExempt: s.batteryExempt,
+      batteryRestricted: s.batteryRestricted,
     );
   }
 

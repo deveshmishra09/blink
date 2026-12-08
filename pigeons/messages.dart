@@ -244,6 +244,7 @@ class PermissionState {
     required this.notifications,
     required this.overlay,
     required this.batteryExempt,
+    required this.batteryRestricted,
   });
 
   /// Android 13 and later ask for notification permission at run time.
@@ -251,6 +252,9 @@ class PermissionState {
   bool notifications;
   bool overlay;
   bool batteryExempt;
+
+  /// Battery use set to Restricted (Samsung: deep sleeping): Android will not let Blink run in the background.
+  bool batteryRestricted;
 }
 
 class AppInfo {

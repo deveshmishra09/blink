@@ -140,7 +140,12 @@ class MainActivity : FlutterActivity() {
         overlay = Settings.canDrawOverlays(this@MainActivity),
         batteryExempt =
           getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
+        batteryRestricted = batteryRestricted(),
       )
+
+    private fun batteryRestricted(): Boolean =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+        getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted
 
     override fun requestNotifications(callback: (Result<Boolean>) -> Unit) {
       if (notificationsGranted()) {
@@ -163,8 +168,15 @@ class MainActivity : FlutterActivity() {
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())
       )
 
+    // Restricted is lifted on Blink's own App info page (Battery); otherwise the exemption list.
     override fun openBatterySettings() =
-      startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+      startActivity(
+        if (batteryRestricted()) {
+          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
+        } else {
+          Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        }
+      )
 
     override fun openUrl(url: String): Boolean =
       try {

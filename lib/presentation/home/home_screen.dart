@@ -545,6 +545,15 @@ class _Cards extends ConsumerWidget {
   UiBridge bridge,
 ) {
   if (p == null) return null;
+  // Restricted battery use stops Blink soon after its screen closes: no break would ever come.
+  if (p.batteryRestricted) {
+    return (
+      'Allow battery use',
+      bridge.openBatterySettings,
+      'Battery is Restricted',
+      'Set it to Unrestricted',
+    );
+  }
   if (d.notificationType == NotificationType.popup && !p.overlay) {
     return (
       'Allow Appear on top',

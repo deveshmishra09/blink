@@ -126,13 +126,20 @@ class Notifier(private val context: Context) {
     )
 
   /** FR-BG-6: tapping starts the service from a foreground context. */
-  fun stoppedNotice() =
+  fun stoppedNotice(restricted: Boolean = false) =
     post(
       STOPPED_ID,
       NotificationCompat.Builder(context, SERVICE)
         .setSmallIcon(R.drawable.ic_stat_blink)
+        .setColor(BRAND_COLOR)
         .setContentTitle("Blink stopped")
-        .setContentText("Tap to resume breaks.")
+        .setContentText(
+          if (restricted) {
+            "Battery use is Restricted for Blink. Tap to resume, then allow it."
+          } else {
+            "Tap to resume breaks."
+          }
+        )
         .setAutoCancel(true)
         .setContentIntent(openApp(REQUEST_RESUME))
         .build(),
