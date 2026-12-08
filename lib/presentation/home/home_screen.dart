@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/prompts.dart';
 import '../../domain/settings.dart';
 import '../../domain/status.dart';
 import '../../platform/ui_bridge.dart' show Permissions, UiBridge;
@@ -14,6 +15,7 @@ import '../theme.dart';
 import '../widgets/blink.dart';
 import '../widgets/mascot.dart';
 import '../widgets/toast.dart';
+import 'prompts.dart';
 
 /// Home, layout A5 of v2-final (PRD FR-UI-10): header, title, the arc with
 /// the interval under it, the main action and four cards.
@@ -27,12 +29,78 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _tick;
 
+  /// The rate card on Home, while it waits for an answer.
+  PromptKind? _card;
+  bool _checking = false;
+
   @override
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    // Permissions load on open and are re-read on every resume: each new
+    // reading is the moment to check whether a reminder is due.
+    ref.listenManual(
+      permissionsProvider,
+      (_, next) => next.whenData((_) => _checkPrompts()),
+      fireImmediately: true,
+    );
+  }
+
+  /// Shows a due reminder (domain/prompts.dart has the rules). Battery is
+  /// the sheet; rate is the card in portrait and the sheet in landscape,
+  /// where Home has no room for it.
+  Future<void> _checkPrompts() async {
+    if (_checking || _card != null) return;
+    _checking = true;
+    try {
+      final bridge = ref.read(uiBridgeProvider);
+      final p = ref.read(permissionsProvider).value;
+      if (p == null || !await ref.read(appInitializedProvider.future)) return;
+      final now = ref.read(clockProvider)();
+      final state = recordOpen(await bridge.promptState(), now);
+      await bridge.savePromptState(state);
+      final kind = duePrompt(
+        state,
+        now: now,
+        batteryExempt: p.batteryExempt,
+        batteryRestricted: p.batteryRestricted,
+        onBreak: ref.read(statusProvider).value?.havingBreak ?? false,
+      );
+      // Only over Home itself, never over another tab or a sheet.
+      if (kind == null ||
+          !mounted ||
+          ref.read(shellTabProvider) != 0 ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
+      if (kind == PromptKind.rate &&
+          context.layoutClass != LayoutClass.landscape) {
+        setState(() => _card = kind);
+        return;
+      }
+      final answer = await showPromptSheet(context, kind);
+      await _answer(kind, answer);
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _answer(PromptKind kind, PromptAnswer answer) async {
+    final bridge = ref.read(uiBridgeProvider);
+    final now = ref.read(clockProvider)();
+    await bridge.savePromptState(
+      answerPrompt(await bridge.promptState(), kind, answer, now),
+    );
+    if (mounted && _card != null) setState(() => _card = null);
+    if (answer != PromptAnswer.action) return;
+    switch (kind) {
+      case PromptKind.battery:
+        await bridge.openBatterySettings();
+      case PromptKind.rate:
+        await bridge.openUrl(playUrl);
+    }
   }
 
   @override
@@ -270,13 +338,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       );
     }
+    final card = _card;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: title(),
-        ),
+        // While a reminder card waits it takes the title's place (the arc
+        // still shows the status), so the arc keeps its room.
+        if (card != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: BlinkSpace.gap),
+            child: PromptCard(kind: card, onAnswer: (a) => _answer(card, a)),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: title(),
+          ),
         Expanded(child: hero),
         if (action != null) ...[gap, action],
         gap,

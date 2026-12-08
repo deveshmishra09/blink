@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../domain/prompts.dart';
 import '../domain/settings.dart';
 import '../domain/status.dart';
 import 'pigeon/messages.g.dart' as p;
@@ -50,6 +51,10 @@ abstract interface class UiBridge {
   /// Opens a web link outside Blink; false when nothing can open it.
   Future<bool> openUrl(String url);
   Future<AppVersion> appInfo();
+
+  /// Reminder prompts' saved state (see `domain/prompts.dart`).
+  Future<PromptState> promptState();
+  Future<void> savePromptState(PromptState state);
   Future<String> initialRoute();
 
   /// Picks a JSON file and imports it (FR-SET-9); false when cancelled.
@@ -182,6 +187,21 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
 
   @override
   Future<String> initialRoute() => _system.initialRoute();
+
+  @override
+  Future<PromptState> promptState() async {
+    final text = await _system.promptState();
+    if (text == null) return const PromptState();
+    try {
+      return PromptState.fromJson(jsonDecode(text));
+    } on FormatException {
+      return const PromptState();
+    }
+  }
+
+  @override
+  Future<void> savePromptState(PromptState state) =>
+      _system.savePromptState(jsonEncode(state.toJson()));
 
   @override
   Future<bool> importSettings() async {

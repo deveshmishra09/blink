@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:blink/domain/prompts.dart';
 import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
 import 'package:blink/platform/ui_bridge.dart';
@@ -154,6 +155,15 @@ final class FakeBridge implements UiBridge {
 
   @override
   Future<void> shareLogs() async => calls.add('shareLogs');
+
+  /// Reminder state; tests set it to make a prompt due.
+  PromptState prompts = const PromptState();
+
+  @override
+  Future<PromptState> promptState() async => prompts;
+
+  @override
+  Future<void> savePromptState(PromptState state) async => prompts = state;
 }
 
 /// Pumps [child] (or the whole app) with [bridge].
@@ -161,8 +171,9 @@ Future<void> pumpWith(
   WidgetTester tester,
   FakeBridge bridge, {
   Widget? child,
+  Size size = const Size(1080, 2400),
 }) async {
-  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
   // Not awaited: a still-mounted listener would keep close() pending.

@@ -1635,6 +1635,13 @@ interface SystemApi {
   fun saveJsonDocument(fileName: String, content: String, callback: (Result<Boolean>) -> Unit)
   /** Opens the share sheet for app-private files (logs). */
   fun shareFiles(paths: List<String>)
+  /**
+   * The in-app reminders' state (rate, battery) as JSON; null before the
+   * first save. Kept in the UI's own preferences, not settings.json, so it
+   * is never exported with the settings.
+   */
+  fun promptState(): String?
+  fun savePromptState(json: String)
 
   companion object {
     /** The codec used by SystemApi. */
@@ -1820,6 +1827,39 @@ interface SystemApi {
             val pathsArg = args[0] as List<String>
             val wrapped: List<Any?> = try {
               api.shareFiles(pathsArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.promptState$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.promptState())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.savePromptState$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val jsonArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              api.savePromptState(jsonArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)

@@ -1890,6 +1890,46 @@ class SystemApi {
       isNullValid: true,
     );
   }
+
+  /// The in-app reminders' state (rate, battery) as JSON; null before the
+  /// first save. Kept in the UI's own preferences, not settings.json, so it
+  /// is never exported with the settings.
+  Future<String?> promptState() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.promptState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as String?;
+  }
+
+  Future<void> savePromptState(String json) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.blink.SystemApi.savePromptState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[json],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
 }
 
 /// Implemented by OverlayController for the overlay engine (PRD 6.4).

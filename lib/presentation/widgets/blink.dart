@@ -1328,6 +1328,7 @@ Future<T?> showBlinkSheet<T>(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     message,
+                    textAlign: centerTitle ? TextAlign.center : TextAlign.start,
                     style: BlinkType.caption.copyWith(
                       fontSize: 12.5,
                       color: t.text2,

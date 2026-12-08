@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../home/prompts.dart' show playUrl;
 import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
@@ -92,6 +93,26 @@ class AboutScreen extends ConsumerWidget {
               title: 'Developer',
               subtitle: 'Who made Blink',
               onTap: () => pushPage(context, const DeveloperScreen()),
+            ),
+            BlinkListRow(
+              icon: Icons.star_outline_rounded,
+              title: 'Rate Blink',
+              subtitle: 'On Google Play',
+              trailing: Icon(
+                Icons.north_east_rounded,
+                size: 18,
+                color: t.text2,
+              ),
+              onTap: () async {
+                final ok = await bridge.openUrl(playUrl);
+                if (!ok && context.mounted) {
+                  BlinkToast.error(
+                    context,
+                    'Can’t open the link',
+                    'No app here opens it',
+                  );
+                }
+              },
             ),
             BlinkListRow(
               icon: Icons.privacy_tip_outlined,

@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -227,6 +228,13 @@ class MainActivity : FlutterActivity() {
         REQUEST_SAVE,
       )
     }
+
+    private val promptPrefs
+      get() = getSharedPreferences("prompts", MODE_PRIVATE)
+
+    override fun promptState(): String? = promptPrefs.getString("state", null)
+
+    override fun savePromptState(json: String) = promptPrefs.edit { putString("state", json) }
 
     override fun shareFiles(paths: List<String>) {
       val authority = "$packageName.files"

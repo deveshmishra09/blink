@@ -305,6 +305,13 @@ abstract class SystemApi {
 
   /// Opens the share sheet for app-private files (logs).
   void shareFiles(List<String> paths);
+
+  /// The in-app reminders' state (rate, battery) as JSON; null before the
+  /// first save. Kept in the UI's own preferences, not settings.json, so it
+  /// is never exported with the settings.
+  String? promptState();
+
+  void savePromptState(String json);
 }
 
 // ---- Overlay engine to its window (OverlayController) ------------------
