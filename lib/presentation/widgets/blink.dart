@@ -510,6 +510,125 @@ class BlinkBentoCard extends StatelessWidget {
 /// (on the content line), a 44 px highlight knob 6 px from the right.
 /// Every call to action in Blink is this pill (Start break now, Save,
 /// Apply, Done, Quit); [quiet] is the secondary one beside it.
+/// Two answers in one container: the way back on the left (muted), the
+/// main action on the right (solid, or red when it destroys something),
+/// always the same size. Every Cancel/Confirm pair in the app uses it;
+/// [message] puts a line of context above the buttons.
+class BlinkConfirmBar extends StatelessWidget {
+  const BlinkConfirmBar({
+    super.key,
+    required this.cancelLabel,
+    required this.onCancel,
+    required this.confirmLabel,
+    required this.onConfirm,
+    this.message,
+    this.destructive = false,
+  });
+
+  final String cancelLabel;
+  final VoidCallback? onCancel;
+  final String confirmLabel;
+  final VoidCallback? onConfirm;
+  final String? message;
+  final bool destructive;
+
+  static const Color danger = Color(0xFFC93C40);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    Widget button(String label, VoidCallback? onTap, Color bg, Color fg) =>
+        BlinkPressable(
+          onTap: onTap,
+          semanticLabel: label,
+          child: Container(
+            height: 52,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BlinkType.action.copyWith(fontSize: 16, color: fg),
+            ),
+          ),
+        );
+    final cancel = button(cancelLabel, onCancel, t.muted, t.text1);
+    final confirm = button(
+      confirmLabel,
+      onConfirm,
+      destructive ? danger : t.solid,
+      destructive ? const Color(0xFFFFFFFF) : t.onSolid,
+    );
+    final note = message == null
+        ? null
+        : Text(
+            message!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: BlinkType.sub.copyWith(color: t.text2),
+          );
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Wide (landscape, tablets): one row, the note on the left and two
+        // equal buttons on the right, so the bar stays one button tall.
+        final wide = c.maxWidth >= 560;
+        return Container(
+          padding: EdgeInsets.fromLTRB(
+            wide && note != null ? 20 : 6,
+            message == null || wide ? 6 : 14,
+            6,
+            6,
+          ),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: t.border, width: context.hairline),
+          ),
+          child: wide
+              ? Row(
+                  children: [
+                    if (note != null) ...[
+                      Expanded(child: note),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 150, child: cancel),
+                      const SizedBox(width: 6),
+                      SizedBox(width: 150, child: confirm),
+                    ] else ...[
+                      Expanded(child: cancel),
+                      const SizedBox(width: 6),
+                      Expanded(child: confirm),
+                    ],
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (note != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        child: note,
+                      ),
+                    Row(
+                      children: [
+                        Expanded(child: cancel),
+                        const SizedBox(width: 6),
+                        Expanded(child: confirm),
+                      ],
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
 class BlinkActionPill extends StatelessWidget {
   const BlinkActionPill({
     super.key,
@@ -517,11 +636,16 @@ class BlinkActionPill extends StatelessWidget {
     required this.icon,
     this.onPressed,
     this.quiet = false,
+    this.blocked = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
+
+  /// Drawn as unavailable but still tappable, so a tap can say what is
+  /// missing (the permissions step).
+  final bool blocked;
 
   /// The quiet form: muted pill, a solid knob (a secondary action).
   final bool quiet;
@@ -533,9 +657,10 @@ class BlinkActionPill extends StatelessWidget {
     final fg = quiet ? t.text1 : t.onSolid;
     return BlinkPressable(
       onTap: onPressed,
-      semanticLabel: label,
-      child: Opacity(
-        opacity: onPressed == null ? .45 : 1,
+      semanticLabel: blocked ? '$label, unavailable' : label,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: onPressed == null || blocked ? .45 : 1,
         child: Container(
           height: 56,
           padding: const EdgeInsets.fromLTRB(21, 0, 6, 0),
@@ -1426,29 +1551,47 @@ class BlinkChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.solid = false,
+    this.done = false,
     this.icon,
   });
 
   final String label;
   final VoidCallback? onTap;
   final bool solid;
+
+  /// A finished state (Allowed): the highlight colour, not dimmed, and
+  /// the same size as the chip it replaces.
+  final bool done;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final fg = solid ? t.onSolid : t.text1;
+    final fg = done
+        ? t.onHighlight
+        : solid
+        ? t.onSolid
+        : t.text1;
     return BlinkPressable(
       onTap: onTap,
       semanticLabel: label,
       child: Opacity(
-        opacity: onTap == null ? .45 : 1,
+        opacity: onTap == null && !done ? .45 : 1,
         child: Container(
           height: 42,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: solid ? t.solid : t.muted,
+            color: done
+                ? t.highlight
+                : solid
+                ? t.solid
+                : t.muted,
             borderRadius: BorderRadius.circular(999),
+            // A muted chip next to a solid one reads smaller without an
+            // edge; the hairline draws inside, so both stay one size.
+            border: solid || done
+                ? null
+                : Border.all(color: t.border, width: context.hairline),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

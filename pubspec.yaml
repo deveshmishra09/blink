@@ -31,6 +31,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/mascot/
+    - assets/developer/
     # Shown on About > Licences (lib/presentation/licenses.dart).
     - NOTICE
     - LICENSE

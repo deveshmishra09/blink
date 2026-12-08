@@ -32,7 +32,7 @@ const CookbookTheme blinkNight = CookbookTheme(
   copy: CookbookCopy(
     hint: 'Swipe up to begin',
     headline: 'Give your eyes',
-    struck: 'a squint',
+    struck: 'a strain',
     kept: 'a break',
     phrases: [
       'at a rhythm you choose',

@@ -204,7 +204,7 @@ class _RhythmSampleCardState extends ConsumerState<RhythmSampleCard> {
   }
 }
 
-/// Break every, Break lasts and the rest length: − and + step them, a tap
+/// Break every and the rest length (the two that move the sample): − and + step them, a tap
 /// on a value opens the wheel. Saved at once, so the sample redraws.
 class RhythmControls extends ConsumerWidget {
   const RhythmControls({this.dense = false, super.key});
@@ -250,13 +250,6 @@ class RhythmControls extends ConsumerWidget {
             d.breakFrequencySeconds,
             (s) => s.breakFrequencySeconds,
             (s, v) => s.copyWith(breakFrequencySeconds: v),
-          ),
-          Divider(height: 1, thickness: 1, color: t.divider),
-          row(
-            'Break lasts',
-            d.breakLengthSeconds,
-            (s) => s.breakLengthSeconds,
-            (s, v) => s.copyWith(breakLengthSeconds: v),
           ),
           Divider(height: 1, thickness: 1, color: t.divider),
           row(

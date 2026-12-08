@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +15,7 @@ import '../settings/battery_notes.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
 import '../widgets/mascot.dart';
+import '../widgets/toast.dart';
 import 'astro_art.dart';
 import 'rhythm_step.dart';
 
@@ -30,6 +34,24 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   _Step _step = _Step.welcome;
+
+  /// Taps on Continue while a needed permission is missing; the first one
+  /// brings in Not now, each one shakes the button again.
+  int _denials = 0;
+
+  /// Notifications (where Android asks) and Appear on top (popup breaks)
+  /// are needed for breaks to show at all; the battery one only helps.
+  bool _essentialsOk() {
+    final p = ref.read(permissionsProvider).value;
+    final d = ref.read(savedSettingsProvider).value;
+    if (p == null) return false;
+    final notifications = !p.notificationsRequired || p.notifications;
+    final overlay =
+        (d?.notificationType ?? NotificationType.popup) !=
+            NotificationType.popup ||
+        p.overlay;
+    return notifications && overlay;
+  }
 
   /// The next step still needed, re-checked from current permissions.
   Future<void> _advance() async {
@@ -50,7 +72,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     if (_step == _Step.permissions) {
-      if (mounted) setState(() => _step = _Step.ready);
+      await ref.read(permissionsProvider.notifier).refresh();
+      if (!mounted) return;
+      if (!_essentialsOk()) {
+        unawaited(HapticFeedback.heavyImpact());
+        setState(() => _denials++);
+        BlinkToast.warning(
+          context,
+          'Two permissions needed',
+          'Allow the ones in red',
+        );
+        return;
+      }
+      setState(() => _step = _Step.ready);
       return;
     }
     await _finish();
@@ -112,8 +146,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         null,
       ),
     };
-    final hero = _step == _Step.permissions
-        ? const _PermissionsCard()
+    ref.watch(permissionsProvider);
+    final permissions = _step == _Step.permissions;
+    final blocked = permissions && !_essentialsOk();
+    final hero = permissions
+        ? _PermissionsCard(focus: blocked && _denials > 0)
         : BlinkCard(
             innerGradient: mascotStage(context),
             padding: const EdgeInsets.all(14),
@@ -156,30 +193,62 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final steps = _step == _Step.welcome
         ? null
         : OnboardingSteps(step: _step.index - 1);
+    final still = MediaQuery.disableAnimationsOf(context);
+    // Not now waits until Continue has been refused once, so nobody skips
+    // the permissions without seeing why they matter.
+    final showQuiet = quiet != null && (!permissions || _denials > 0);
     final actions = <Widget>[
-      BlinkActionPill(
-        label: action,
-        icon: Icons.arrow_forward,
-        onPressed: _advance,
+      TweenAnimationBuilder<double>(
+        key: ValueKey(_denials),
+        tween: Tween(begin: _denials == 0 || still ? 1 : 0, end: 1),
+        duration: const Duration(milliseconds: 460),
+        builder: (context, v, child) => Transform.translate(
+          offset: Offset(math.sin(v * math.pi * 6) * 10 * (1 - v), 0),
+          child: child,
+        ),
+        child: BlinkActionPill(
+          label: action,
+          icon: Icons.arrow_forward,
+          blocked: blocked,
+          onPressed: _advance,
+        ),
       ),
-      if (quiet != null)
-        BlinkPressable(
-          onTap: () => setState(() => _step = _Step.ready),
-          semanticLabel: quiet,
-          child: SizedBox(
-            height: 40,
-            child: Center(
-              child: Text(
-                quiet,
-                style: BlinkType.label.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: t.text2,
+      AnimatedSize(
+        duration: still ? Duration.zero : const Duration(milliseconds: 320),
+        curve: const Cubic(0.23, 1, 0.32, 1),
+        child: !showQuiet
+            ? const SizedBox(width: double.infinity)
+            : TweenAnimationBuilder<double>(
+                tween: Tween(begin: still ? 1 : 0, end: 1),
+                duration: const Duration(milliseconds: 320),
+                curve: const Cubic(0.23, 1, 0.32, 1),
+                builder: (context, v, child) => Opacity(
+                  opacity: v,
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - v) * 8),
+                    child: child,
+                  ),
+                ),
+                child: BlinkPressable(
+                  onTap: () => setState(() => _step = _Step.ready),
+                  semanticLabel: quiet,
+                  child: SizedBox(
+                    height: 44,
+                    width: double.infinity,
+                    child: Center(
+                      child: Text(
+                        quiet,
+                        style: BlinkType.label.copyWith(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: t.text2,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
+      ),
     ];
     final pad = MediaQuery.paddingOf(context);
     return PopScope(
@@ -295,7 +364,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 /// The permissions step's picture: one row per permission, each with its
 /// state (a tick when allowed) or the action that grants it.
 class _PermissionsCard extends ConsumerWidget {
-  const _PermissionsCard();
+  const _PermissionsCard({this.focus = false});
+
+  /// After a refused Continue: the missing needed rows turn red and the
+  /// rest step back, like a guided walkthrough.
+  final bool focus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -326,36 +399,92 @@ class _PermissionsCard extends ConsumerWidget {
             size: 32,
             onPressed: fix,
           );
+    final still = MediaQuery.disableAnimationsOf(context);
+    // One row: in red while focused and missing; dimmed while focused on
+    // the others.
+    Widget row({
+      required bool needed,
+      required bool granted,
+      required Widget child,
+    }) {
+      final red = focus && needed && !granted;
+      final back = focus && !red;
+      return AnimatedOpacity(
+        duration: still ? Duration.zero : const Duration(milliseconds: 240),
+        opacity: back ? .4 : 1,
+        child: AnimatedContainer(
+          duration: still ? Duration.zero : const Duration(milliseconds: 240),
+          curve: const Cubic(0.23, 1, 0.32, 1),
+          padding: EdgeInsets.symmetric(horizontal: red ? 10 : 0),
+          decoration: BoxDecoration(
+            color: red
+                ? BlinkToast.danger.withValues(alpha: .08)
+                : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(BlinkRadii.mid),
+            border: Border.all(
+              color: red
+                  ? BlinkToast.danger.withValues(alpha: .7)
+                  : const Color(0x00000000),
+              width: 1.5,
+            ),
+          ),
+          child: child,
+        ),
+      );
+    }
+
+    final notifications = p?.notifications ?? false;
+    final overlay = p?.overlay ?? false;
     final rows = <Widget>[
       if (p == null || p.notificationsRequired)
-        BlinkListRow(
-          icon: Icons.notifications,
-          title: 'Notifications',
-          subtitle: (p?.notifications ?? false) ? 'Allowed' : 'Time to break',
-          trailing: state(p?.notifications ?? false, () async {
-            await bridge.requestNotifications();
-            await ref.read(permissionsProvider.notifier).refresh();
-          }, 'Notifications'),
-        ),
-      if (d == null || d.notificationType == NotificationType.popup)
-        BlinkListRow(
-          icon: Icons.layers,
-          title: 'Appear on top',
-          subtitle: 'For popup breaks',
-          trailing: state(
-            p?.overlay ?? false,
-            bridge.openOverlaySettings,
-            'Appear on top',
+        row(
+          needed: true,
+          granted: notifications,
+          child: BlinkListRow(
+            icon: Icons.notifications,
+            title: 'Notifications',
+            subtitle: notifications
+                ? 'Allowed'
+                : focus
+                ? 'Needed for break alerts'
+                : 'Time to break',
+            trailing: state(notifications, () async {
+              await bridge.requestNotifications();
+              await ref.read(permissionsProvider.notifier).refresh();
+            }, 'Notifications'),
           ),
         ),
-      BlinkListRow(
-        icon: Icons.battery_full,
-        title: 'Unrestricted battery',
-        subtitle: 'Lets Blink restart',
-        trailing: state(
-          p?.batteryExempt ?? false,
-          bridge.openBatterySettings,
-          'Unrestricted battery',
+      if (d == null || d.notificationType == NotificationType.popup)
+        row(
+          needed: true,
+          granted: overlay,
+          child: BlinkListRow(
+            icon: Icons.layers,
+            title: 'Appear on top',
+            subtitle: overlay
+                ? 'Allowed'
+                : focus
+                ? 'Needed to show breaks'
+                : 'For popup breaks',
+            trailing: state(
+              overlay,
+              bridge.openOverlaySettings,
+              'Appear on top',
+            ),
+          ),
+        ),
+      row(
+        needed: false,
+        granted: p?.batteryExempt ?? false,
+        child: BlinkListRow(
+          icon: Icons.battery_full,
+          title: 'Unrestricted battery',
+          subtitle: 'Recommended: lets Blink restart',
+          trailing: state(
+            p?.batteryExempt ?? false,
+            bridge.openBatterySettings,
+            'Unrestricted battery',
+          ),
         ),
       ),
     ];

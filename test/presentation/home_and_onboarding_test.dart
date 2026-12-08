@@ -47,8 +47,22 @@ void main() {
     expect(find.bySemanticsLabel('Step 2 of 3 · Permissions'), findsOneWidget);
     expect(find.text('Appear on top'), findsOneWidget);
     expect(find.textContaining('Ultra battery saver'), findsOneWidget);
+    // Continue waits for the two needed permissions; Not now is hidden.
+    expect(find.text('Not now'), findsNothing);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('A few permissions'), findsOneWidget);
+    expect(find.text('Two permissions needed'), findsOneWidget);
+    expect(find.text('Needed to show breaks'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Allow Notifications'));
     await tester.pumpAndSettle();
+    bridge.perms = (
+      notificationsRequired: true,
+      notifications: true,
+      overlay: true,
+      batteryExempt: true,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('You are set'), findsOneWidget);
@@ -179,7 +193,13 @@ void main() {
     expect(find.text('Allow Appear on top'), findsOneWidget);
     expect(find.text('Start break now'), findsNothing);
     await tester.tap(find.text('Allow Appear on top'));
+    await tester.pump();
+    // It says why first, then opens the setting.
+    expect(find.text('Appear on top needed'), findsOneWidget);
+    expect(bridge.calls, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1300));
     expect(bridge.calls, ['openOverlaySettings']);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the tab bar switches tabs and keeps each stack', (tester) async {

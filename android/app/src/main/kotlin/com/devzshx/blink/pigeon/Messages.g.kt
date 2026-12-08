@@ -1616,6 +1616,11 @@ interface SystemApi {
   fun openNotificationSettings()
   fun openOverlaySettings()
   fun openBatterySettings()
+  /**
+   * Opens [url] in the browser (or the app that handles it); false when
+   * nothing on the phone can open it.
+   */
+  fun openUrl(url: String): Boolean
   fun appInfo(): AppInfo
   /** "home" or "settings" from the latest intent, given once; "home" after. */
   fun initialRoute(): String
@@ -1707,6 +1712,23 @@ interface SystemApi {
             val wrapped: List<Any?> = try {
               api.openBatterySettings()
               listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.blink.SystemApi.openUrl$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              listOf(api.openUrl(urlArg))
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

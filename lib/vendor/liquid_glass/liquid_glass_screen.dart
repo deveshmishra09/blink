@@ -81,26 +81,41 @@ class _GlassEngine {
     bool reduceMotion,
     bool open,
   ) : u = math.min(width / 402, height / 874),
+      wide = width > height * 1.2,
       p = open ? 1 : 0 {
     ut = math.max(u, 0.75);
-    r0 = math.min(245 * width / 402, 0.6 * height);
+    // Blink: a wide window (a phone on its side) splits the page: the sphere and its plume on the left, the words
+    // and the action on the right, and a smaller gate dome.
+    r0 = wide ? 0.42 * height : math.min(245 * width / 402, 0.6 * height);
     r1 = 44 * ut;
     rf = 32 * ut;
-    cy0 = height;
-    cy1 = 0.469 * height;
-    cx = width / 2;
+    // a wide window shows only the dome's top edge: its centre sits below the page
+    cy0 = wide ? height + r0 * 0.6 : height;
+    cy1 = wide ? 0.58 * height : 0.469 * height;
+    cx = wide ? width * 0.3 : width / 2;
+    // the plume's unit: in a wide window sized from the height, so stickers stay readable
+    pu = wide ? math.max(u, height / 620) : u;
     travel = cy0 - cy1;
     prevCy = cy0;
     // a small bounce on landing; none when the system asks for less motion
     _pSpring = reduceMotion ? _Spring(30, 160, 1) : _Spring(15, 120, 1.05);
     _xSpring = reduceMotion ? _Spring(30, 160, 1) : _Spring(15, 120, 1.05);
     // the plume runs in reference points, so stickers, forces and the plume's reach scale with the sphere
-    orbs = OrbField(width / u, height / u, theme.returnMode, cx / u);
+    orbs = OrbField(
+      width / pu,
+      height / pu,
+      theme.returnMode,
+      cx / pu,
+      reach: wide ? math.min(1.0, (cy1 / pu - 40) / 620) : 1,
+    );
   }
 
   final double width, height, u;
+
+  /// Wider than tall (Blink): see the constructor.
+  final bool wide;
   final CookbookTheme theme;
-  late final double ut, r0, r1, rf, cy0, cy1, cx, travel;
+  late final double ut, pu, r0, r1, rf, cy0, cy1, cx, travel;
   late final _Spring _pSpring, _xSpring;
   late final OrbField orbs;
 
@@ -120,6 +135,11 @@ class _GlassEngine {
   int _warm = 0;
 
   double get cy => cy0 + (cy1 - cy0) * p;
+
+  /// The open copy's top: the original's place, or a wide window's column, centred with the action under it.
+  double get openTop => wide
+      ? math.max(16.0, (height - (76 + 38) * ut - 28 - 58.7 * ut) / 2)
+      : 0.6163 * height;
   double get sphereX => cx + cxOff;
   double get radius {
     if (p <= 1) return r0 + (r1 - r0) * p;
@@ -143,12 +163,12 @@ class _GlassEngine {
     final swallowed = orbs.step(
       frameMs / 1000,
       mode,
-      cy1 / u,
+      cy1 / pu,
       touchOn,
-      touchX / u,
-      touchY / u,
-      _windX / u,
-      _windY / u,
+      touchX / pu,
+      touchY / pu,
+      _windX / pu,
+      _windY / pu,
     );
     final dt = math.min(0.05, frameMs / 1000);
     if (swallowed > 0) feed = math.min(1, feed + swallowed * 0.16);
@@ -634,13 +654,25 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
       fontWeight: FontWeight.w500,
     );
     final fs = 32 * sx;
+    // Blink: where each block goes. Portrait keeps the original's places; a wide window puts the gate copy over the
+    // sphere's half and the open copy, then the action, in the right-hand column.
+    final w = engine.width;
+    final gateW = engine.wide ? engine.cx * 2 : w;
+    final wordSize = engine.wide ? math.min(0.4 * h, 0.32 * w) : 230 * u;
+    final wordTop = engine.wide
+        ? math.max(0.0, (engine.cy0 - engine.r0 - wordSize) / 2)
+        : h * 0.4368 - 115 * u;
+    final hintTop = engine.wide ? h * 0.86 : h * 0.8853;
+    final openL = engine.wide ? w * 0.55 : 0.0;
+    final openR = engine.wide ? 24.0 : 0.0;
+    final openTop = engine.openTop;
     return [
       // gate copy: fade + defocus, driven by where the drag is
       Positioned(
         left: 0,
-        right: 0,
-        top: h * 0.4368 - 115 * u,
-        height: 230 * u,
+        width: gateW,
+        top: wordTop,
+        height: wordSize,
         child: ValueListenableBuilder<int>(
           valueListenable: _frame,
           builder: (context, _, child) => _Soft(
@@ -648,14 +680,14 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
             soften: _interp(engine.p, 0.05, 0.60, 0, 13),
             child: child!,
           ),
-          child: Center(child: theme.wordmark(230 * u)),
+          child: Center(child: theme.wordmark(wordSize)),
         ),
       ),
       // Blink: three chevrons climb over and over above the hint, toward where to swipe; they go with the hint
       Positioned(
         left: 0,
-        right: 0,
-        top: h * 0.8853 - 40 * sx,
+        width: gateW,
+        top: hintTop - 40 * sx,
         height: 36 * sx,
         child: ValueListenableBuilder<int>(
           valueListenable: _frame,
@@ -672,8 +704,8 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
       // the hint goes soft and out within the first push, and is carried a little with the liquid
       Positioned(
         left: 0,
-        right: 0,
-        top: h * 0.8853,
+        width: gateW,
+        top: hintTop,
         height: 22 * sx,
         child: ValueListenableBuilder<int>(
           valueListenable: _frame,
@@ -704,9 +736,9 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
       // open-state copy; the third line sits right under its two lines (in the reference 0.7032 h = 0.6163 h + 76),
       // so a short window, where the text keeps its minimum size, never runs one into the other
       Positioned(
-        left: 0,
-        right: 0,
-        top: h * 0.6163,
+        left: openL,
+        right: openR,
+        top: openTop,
         child: AnimatedBuilder(
           animation: _shown,
           builder: (context, child) => _Soft(
@@ -741,9 +773,9 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
         ),
       ),
       Positioned(
-        left: 0,
-        right: 0,
-        top: h * 0.6163 + 76 * sx,
+        left: openL,
+        right: openR,
+        top: openTop + 76 * sx,
         height: 38 * sx,
         child: AnimatedBuilder(
           animation: Listenable.merge([_thirdFade, _thirdSoft, _wipe]),
@@ -762,10 +794,16 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
   /// The call to action: inert until it has appeared.
   Widget _pill(_GlassEngine engine) {
     final s = engine.ut;
+    final w = engine.width;
+    final colL = engine.wide ? w * 0.55 : 0.0;
+    final colW = engine.wide ? w - colL - 24 : w;
+    final pw = math.min(302 * s, colW - 16);
     return Positioned(
-      left: (engine.width - 302 * s) / 2,
-      top: engine.height * 0.8848,
-      width: 302 * s,
+      left: colL + (colW - pw) / 2,
+      top: engine.wide
+          ? engine.openTop + 76 * engine.ut + 38 * engine.ut + 28
+          : engine.height * 0.8848,
+      width: pw,
       height: 58.7 * s,
       child: AnimatedBuilder(
         animation: _shown,
@@ -899,7 +937,7 @@ class _OrbPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) =>
-      engine.orbs.paint(canvas, images, engine.u);
+      engine.orbs.paint(canvas, images, engine.pu);
 
   @override
   bool shouldRepaint(_OrbPainter old) =>

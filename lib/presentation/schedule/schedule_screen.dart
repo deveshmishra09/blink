@@ -32,21 +32,24 @@ class ScheduleScreen extends ConsumerWidget {
       Settings Function(Settings, int) set,
     ) {
       final (v, unit) = durationParts(seconds);
-      return BlinkValueRow(
-        label: label,
-        value: v,
-        unit: unit,
-        enabled: enabled,
-        onMinus: () => edit((s) => set(s, durationStep(get(s), -1))),
-        onPlus: () => edit((s) => set(s, durationStep(get(s), 1))),
-        onTapValue: () async {
-          final picked = await showDurationWheel(
-            context,
-            title: label,
-            seconds: seconds,
-          );
-          if (picked != null) edit((s) => set(s, picked));
-        },
+      return BlinkExplain(
+        why: enabled ? null : ('Popup breaks only', 'Pick Popup above'),
+        child: BlinkValueRow(
+          label: label,
+          value: v,
+          unit: unit,
+          enabled: enabled,
+          onMinus: () => edit((s) => set(s, durationStep(get(s), -1))),
+          onPlus: () => edit((s) => set(s, durationStep(get(s), 1))),
+          onTapValue: () async {
+            final picked = await showDurationWheel(
+              context,
+              title: label,
+              seconds: seconds,
+            );
+            if (picked != null) edit((s) => set(s, picked));
+          },
+        ),
       );
     }
 
@@ -365,6 +368,7 @@ class _DayPageState extends ConsumerState<DayPage> {
         back: true,
         tray: _SaveTray(
           visible: dirty,
+          message: '${_day.label} has unsaved changes',
           onDiscard: () => setState(() => _draft = null),
           onSave: () => _save(d),
         ),
@@ -408,41 +412,46 @@ class _DayPageState extends ConsumerState<DayPage> {
                 ),
                 for (var j = 0; j < ranges.length; j++) ...[
                   Divider(height: 1, thickness: 1, color: t.divider),
-                  Opacity(
-                    opacity: hours.enabled ? 1 : .45,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: BlinkTimeBox(
-                              label: 'From',
-                              value: hhmm(ranges[j].fromMinutes),
-                              onTap: hours.enabled ? () => pick(j, true) : null,
+                  BlinkExplain(
+                    why: hours.enabled ? null : _dayOff(_day),
+                    child: Opacity(
+                      opacity: hours.enabled ? 1 : .45,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: BlinkTimeBox(
+                                label: 'From',
+                                value: hhmm(ranges[j].fromMinutes),
+                                onTap: hours.enabled
+                                    ? () => pick(j, true)
+                                    : null,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: BlinkTimeBox(
-                              label: 'Until',
-                              value: hhmm(ranges[j].toMinutes),
-                              onTap: hours.enabled
-                                  ? () => pick(j, false)
-                                  : null,
-                            ),
-                          ),
-                          if (ranges.length > 1) ...[
                             const SizedBox(width: 8),
-                            BlinkCircleButton(
-                              icon: Icons.close,
-                              label: 'Remove range',
-                              size: 32,
-                              onPressed: hours.enabled
-                                  ? () => _edit(d, [...ranges]..removeAt(j))
-                                  : null,
+                            Expanded(
+                              child: BlinkTimeBox(
+                                label: 'Until',
+                                value: hhmm(ranges[j].toMinutes),
+                                onTap: hours.enabled
+                                    ? () => pick(j, false)
+                                    : null,
+                              ),
                             ),
+                            if (ranges.length > 1) ...[
+                              const SizedBox(width: 8),
+                              BlinkCircleButton(
+                                icon: Icons.close,
+                                label: 'Remove range',
+                                size: 32,
+                                onPressed: hours.enabled
+                                    ? () => _edit(d, [...ranges]..removeAt(j))
+                                    : null,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -453,11 +462,14 @@ class _DayPageState extends ConsumerState<DayPage> {
           Row(
             children: [
               Expanded(
-                child: BlinkChip(
-                  label: 'Add range',
-                  icon: Icons.add,
-                  solid: true,
-                  onTap: hours.enabled ? () => _add(d, ranges) : null,
+                child: BlinkExplain(
+                  why: hours.enabled ? null : _dayOff(_day),
+                  child: BlinkChip(
+                    label: 'Add range',
+                    icon: Icons.add,
+                    solid: true,
+                    onTap: hours.enabled ? () => _add(d, ranges) : null,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -493,19 +505,24 @@ String _clash(List<WorkingHoursRange> ranges, (int, int) clash) {
   return '${hhmm(late.fromMinutes)} is inside ${_range(early)}';
 }
 
+(String, String) _dayOff(Weekday day) =>
+    ('${day.label} is off', 'Turn it on to edit');
+
 String _range(WorkingHoursRange r) =>
     '${hhmm(r.fromMinutes)}–${hhmm(r.toMinutes)}';
 
-/// Save and Discard (the CTA pills), shown only while a day has unsaved
+/// Save and Discard in one confirm bar, shown only while a day has unsaved
 /// ranges. Slides up from the foot; gone, it takes no touches.
 class _SaveTray extends StatelessWidget {
   const _SaveTray({
     required this.visible,
     required this.onDiscard,
     required this.onSave,
+    this.message,
   });
 
   final bool visible;
+  final String? message;
   final VoidCallback onDiscard;
   final VoidCallback onSave;
 
@@ -527,25 +544,12 @@ class _SaveTray extends StatelessWidget {
             opacity: visible ? 1 : 0,
             duration: duration,
             curve: curve,
-            child: Row(
-              children: [
-                Expanded(
-                  child: BlinkActionPill(
-                    label: 'Discard',
-                    icon: Icons.close,
-                    quiet: true,
-                    onPressed: onDiscard,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: BlinkActionPill(
-                    label: 'Save',
-                    icon: Icons.check,
-                    onPressed: onSave,
-                  ),
-                ),
-              ],
+            child: BlinkConfirmBar(
+              message: message,
+              cancelLabel: 'Discard',
+              onCancel: onDiscard,
+              confirmLabel: 'Save',
+              onConfirm: onSave,
             ),
           ),
         ),
@@ -642,12 +646,15 @@ class _CopyPickerState extends State<_CopyPicker> {
         },
       ),
       const SizedBox(height: BlinkSpace.gap + 4),
-      BlinkActionPill(
-        label: 'Apply',
-        icon: Icons.check,
-        onPressed: _chosen.isEmpty
-            ? null
-            : () => Navigator.of(context).pop(_chosen),
+      BlinkExplain(
+        why: _chosen.isEmpty ? ('Pick a day first', 'Tap days above') : null,
+        child: BlinkActionPill(
+          label: 'Apply',
+          icon: Icons.check,
+          onPressed: _chosen.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_chosen),
+        ),
       ),
     ],
   );

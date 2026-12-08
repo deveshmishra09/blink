@@ -45,6 +45,9 @@ abstract interface class UiBridge {
   Future<void> openNotificationSettings();
   Future<void> openOverlaySettings();
   Future<void> openBatterySettings();
+
+  /// Opens a web link outside Blink; false when nothing can open it.
+  Future<bool> openUrl(String url);
   Future<AppVersion> appInfo();
   Future<String> initialRoute();
 
@@ -160,6 +163,9 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
 
   @override
   Future<void> openBatterySettings() => _system.openBatterySettings();
+
+  @override
+  Future<bool> openUrl(String url) => _system.openUrl(url);
 
   @override
   Future<AppVersion> appInfo() async {

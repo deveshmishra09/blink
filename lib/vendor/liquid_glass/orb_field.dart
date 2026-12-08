@@ -80,10 +80,15 @@ abstract final class Mode {
 }
 
 class OrbField {
-  OrbField(this.width, this.height, ReturnMode returnMode, this.originX)
-    : _vortex = returnMode == ReturnMode.vortex,
-      _sinkX = originX,
-      _sinkY = height {
+  OrbField(
+    this.width,
+    this.height,
+    ReturnMode returnMode,
+    this.originX, {
+    this.reach = 1,
+  }) : _vortex = returnMode == ReturnMode.vortex,
+       _sinkX = originX,
+       _sinkY = height {
     for (var i = 0; i < _n; i++) {
       _s[i * _k + 6] = _rnd() * math.pi * 2;
       _s[i * _k + 9] = (_rnd() * 2 - 1) * 0.5;
@@ -104,6 +109,9 @@ class OrbField {
   int _lastMode = 0;
   double _clock = 0;
 
+  /// Blink: how far up the plume reaches, 1 = the original's; less in a short window.
+  final double reach;
+
   // the drain: the centre of the gate dome, on the bottom edge of the page
   final double _sinkX;
   final double _sinkY;
@@ -119,7 +127,7 @@ class OrbField {
       final spread = 34 + t * 178;
       final stray = i % 7 == 3;
       s[b + 7] = (_rnd() * 2 - 1) * spread * (stray ? 1.8 : 1 - 0.3 * big);
-      s[b + 8] = -40 - t * 545 - (stray ? 90 : 0);
+      s[b + 8] = (-40 - t * 545 - (stray ? 90 : 0)) * reach;
       // a few of the small ones hang about the button itself, so there is always something drifting through the
       // glass for it to bend
       if (i % 6 == 4 && stickerSizes[i] < 82) {

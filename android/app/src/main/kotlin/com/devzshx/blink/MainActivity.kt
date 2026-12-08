@@ -145,6 +145,16 @@ class MainActivity : FlutterActivity() {
     override fun openBatterySettings() =
       startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 
+    override fun openUrl(url: String): Boolean =
+      try {
+        startActivity(
+          Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+      } catch (_: android.content.ActivityNotFoundException) {
+        false
+      }
+
     override fun appInfo(): AppInfo {
       val info = packageManager.getPackageInfo(packageName, 0)
       return AppInfo(

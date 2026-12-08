@@ -11,6 +11,7 @@ import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
+import '../widgets/toast.dart';
 import 'battery_notes.dart';
 
 /// Settings tab: behaviour, the highlight, then the phone (PRD FR-UI-5,
@@ -23,25 +24,12 @@ class SettingsScreen extends ConsumerWidget {
       context,
       title: 'Quit Blink?',
       message: 'Breaks stop until you open Blink or restart the phone.',
-      builder: (context) => Row(
-        children: [
-          Expanded(
-            child: BlinkActionPill(
-              label: 'Cancel',
-              icon: Icons.close,
-              quiet: true,
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: BlinkActionPill(
-              label: 'Quit',
-              icon: Icons.power_settings_new,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-          ),
-        ],
+      builder: (context) => BlinkConfirmBar(
+        cancelLabel: 'Cancel',
+        onCancel: () => Navigator.of(context).pop(false),
+        confirmLabel: 'Quit',
+        onConfirm: () => Navigator.of(context).pop(true),
+        destructive: true,
       ),
     );
     if (confirmed != true) return;
@@ -241,7 +229,7 @@ class _WarnFirst extends StatelessWidget {
             ? 'Snooze or skip it first'
             : 'Breaks begin at once',
         value: warn,
-        onChanged: onWarn,
+        onChanged: onWarn ?? (_) => _lockedWarn(context),
         icon: SizedBox(
           width: 22,
           height: 22,
@@ -250,9 +238,11 @@ class _WarnFirst extends StatelessWidget {
         toggle: BlinkToggle(
           value: warn,
           semanticLabel: 'Warn before breaks',
-          onChanged: onWarn,
+          // Locked on for notification breaks, but drawn like any other
+          // switch; a tap says why.
+          onChanged: onWarn ?? (_) => _lockedWarn(context),
         ),
-        headerColor: t.tileBg,
+        headerColor: t.card,
         radius: BlinkRadii.inner - 3,
         inset: 2,
         headerPadding: const EdgeInsets.symmetric(
@@ -276,6 +266,9 @@ class _WarnFirst extends StatelessWidget {
     );
   }
 }
+
+void _lockedWarn(BuildContext context) =>
+    BlinkToast.info(context, 'Locked on', 'Popup type unlocks it');
 
 String _name(HighlightColor h) => h.name[0].toUpperCase() + h.name.substring(1);
 
@@ -418,6 +411,13 @@ class DurationCard extends ConsumerWidget {
   }
 }
 
+const (String, String) _needsWarn = ('Needs a warning', 'Turn on Warn first');
+const (String, String) _snoozeOff = ('Snooze is off', 'Turn it on to edit');
+const (String, String) _neverReset = (
+  'Never reset is on',
+  'Turn it off to edit',
+);
+
 class SnoozePage extends ConsumerWidget {
   const SnoozePage({super.key});
 
@@ -431,45 +431,57 @@ class SnoozePage extends ConsumerWidget {
       title: 'Snooze',
       back: true,
       children: [
-        ToggleCard(
-          title: 'Snooze',
-          subtitle: 'Postpone breaks when busy',
-          value: on,
-          onChanged: immediate
-              ? null
-              : (v) => ref.editSettings(
-                  (s) => s.copyWith(postponeBreakEnabled: v),
-                ),
+        BlinkExplain(
+          why: immediate ? _needsWarn : null,
+          child: ToggleCard(
+            title: 'Snooze',
+            subtitle: 'Postpone breaks when busy',
+            value: on,
+            onChanged: immediate
+                ? null
+                : (v) => ref.editSettings(
+                    (s) => s.copyWith(postponeBreakEnabled: v),
+                  ),
+          ),
         ),
-        DurationCard(
-          label: 'Snooze for',
-          seconds: d.postponeLengthSeconds,
-          enabled: on,
-          set: (s, v) => s.copyWith(postponeLengthSeconds: v),
+        BlinkExplain(
+          why: on ? null : (immediate ? _needsWarn : _snoozeOff),
+          child: DurationCard(
+            label: 'Snooze for',
+            seconds: d.postponeLengthSeconds,
+            enabled: on,
+            set: (s, v) => s.copyWith(postponeLengthSeconds: v),
+          ),
         ),
-        Opacity(
-          opacity: on ? 1 : .45,
-          child: BlinkCard(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Limit', style: BlinkType.label.copyWith(color: t.text1)),
-                const SizedBox(height: 10),
-                BlinkSegmented<int>(
-                  expand: true,
-                  options: [
-                    for (var i = 1; i <= 5; i++) (i, '$i'),
-                    (0, 'No limit'),
-                  ],
-                  value: d.postponeLimit,
-                  onChanged: on
-                      ? (v) => ref.editSettings(
-                          (s) => s.copyWith(postponeLimit: v),
-                        )
-                      : null,
-                ),
-              ],
+        BlinkExplain(
+          why: on ? null : (immediate ? _needsWarn : _snoozeOff),
+          child: Opacity(
+            opacity: on ? 1 : .45,
+            child: BlinkCard(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Limit',
+                    style: BlinkType.label.copyWith(color: t.text1),
+                  ),
+                  const SizedBox(height: 10),
+                  BlinkSegmented<int>(
+                    expand: true,
+                    options: [
+                      for (var i = 1; i <= 5; i++) (i, '$i'),
+                      (0, 'No limit'),
+                    ],
+                    value: d.postponeLimit,
+                    onChanged: on
+                        ? (v) => ref.editSettings(
+                            (s) => s.copyWith(postponeLimit: v),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -501,11 +513,14 @@ class ScreenTimePage extends ConsumerWidget {
           'Locked time never counts, and a long enough rest starts the '
           'count again.',
         ),
-        DurationCard(
-          label: 'Away this long counts as a rest',
-          seconds: d.idleResetLengthSeconds,
-          enabled: resets,
-          set: (s, v) => s.copyWith(idleResetLengthSeconds: v),
+        BlinkExplain(
+          why: resets ? null : _neverReset,
+          child: DurationCard(
+            label: 'Away this long counts as a rest',
+            seconds: d.idleResetLengthSeconds,
+            enabled: resets,
+            set: (s, v) => s.copyWith(idleResetLengthSeconds: v),
+          ),
         ),
         ToggleCard(
           title: 'Never reset',
@@ -514,17 +529,20 @@ class ScreenTimePage extends ConsumerWidget {
           onChanged: (v) =>
               ref.editSettings((s) => s.copyWith(idleResetEnabled: !v)),
         ),
-        Opacity(
-          opacity: resets ? 1 : .45,
-          child: ToggleCard(
-            title: 'Notify on rest',
-            subtitle: 'Rested: count restarted',
-            value: d.idleResetNotification,
-            onChanged: resets
-                ? (v) => ref.editSettings(
-                    (s) => s.copyWith(idleResetNotification: v),
-                  )
-                : null,
+        BlinkExplain(
+          why: resets ? null : _neverReset,
+          child: Opacity(
+            opacity: resets ? 1 : .45,
+            child: ToggleCard(
+              title: 'Notify on rest',
+              subtitle: 'Rested: count restarted',
+              value: d.idleResetNotification,
+              onChanged: resets
+                  ? (v) => ref.editSettings(
+                      (s) => s.copyWith(idleResetNotification: v),
+                    )
+                  : null,
+            ),
           ),
         ),
         note(
@@ -554,18 +572,23 @@ class StatusTextPage extends ConsumerWidget {
           onChanged: (v) =>
               ref.editSettings((s) => s.copyWith(trayTextEnabled: v)),
         ),
-        Opacity(
-          opacity: d.trayTextEnabled ? 1 : .45,
-          child: BlinkSegmented<TrayTextMode>(
-            expand: true,
-            options: const [
-              (TrayTextMode.timeToNextBreak, 'To next break'),
-              (TrayTextMode.timeSinceLastBreak, 'Since last break'),
-            ],
-            value: d.trayTextMode,
-            onChanged: d.trayTextEnabled
-                ? (v) => ref.editSettings((s) => s.copyWith(trayTextMode: v))
-                : null,
+        BlinkExplain(
+          why: d.trayTextEnabled
+              ? null
+              : ('Status text is off', 'Turn it on to pick'),
+          child: Opacity(
+            opacity: d.trayTextEnabled ? 1 : .45,
+            child: BlinkSegmented<TrayTextMode>(
+              expand: true,
+              options: const [
+                (TrayTextMode.timeToNextBreak, 'To next break'),
+                (TrayTextMode.timeSinceLastBreak, 'Since last break'),
+              ],
+              value: d.trayTextMode,
+              onChanged: d.trayTextEnabled
+                  ? (v) => ref.editSettings((s) => s.copyWith(trayTextMode: v))
+                  : null,
+            ),
           ),
         ),
       ],
@@ -584,12 +607,16 @@ class PermissionsPage extends ConsumerWidget {
     final manufacturer = ref.watch(appVersionProvider).value?.manufacturer;
     final note = manufacturer == null ? null : manufacturerNote(manufacturer);
     final t = context.tokens;
-    Widget state(bool granted, VoidCallback fix, String label) => granted
-        ? const BlinkTag('Allowed')
-        : Semantics(
-            label: 'Allow $label',
-            child: BlinkChip(label: 'Allow', solid: true, onTap: fix),
-          );
+    // Both states one size, so a row doesn't change shape when allowed.
+    Widget state(bool granted, VoidCallback fix, String label) => SizedBox(
+      width: 92,
+      child: granted
+          ? const BlinkChip(label: 'Allowed', done: true, onTap: null)
+          : Semantics(
+              label: 'Allow $label',
+              child: BlinkChip(label: 'Allow', solid: true, onTap: fix),
+            ),
+    );
     return BlinkPage(
       title: 'Permissions',
       back: true,

@@ -125,10 +125,11 @@ final class WorkingHoursRange {
   String toString() => 'WorkingHoursRange($fromMinutes-$toMinutes)';
 }
 
-/// 09:00 to 18:00, BreakTimer's `defaultWorkingRange`.
+/// 09:00 to 21:00 (BreakTimer has 09:00 to 18:00): a phone is in use
+/// into the evening.
 const WorkingHoursRange defaultWorkingRange = WorkingHoursRange(
   fromMinutes: 9 * 60,
-  toMinutes: 18 * 60,
+  toMinutes: 21 * 60,
 );
 
 final class WorkingHours {
@@ -189,8 +190,9 @@ const WorkingHours _weekdayDefault = WorkingHours(
   enabled: true,
   ranges: [defaultWorkingRange],
 );
+// Blink: weekends too, as phones are used every day.
 const WorkingHours _weekendDefault = WorkingHours(
-  enabled: false,
+  enabled: true,
   ranges: [defaultWorkingRange],
 );
 
@@ -221,7 +223,7 @@ final class Settings {
     this.soundType = SoundType.nudge,
     this.breakSoundVolume = 0.7,
     this.playSoundsWhenSilenced = false,
-    this.pauseMediaDuringBreaks = false,
+    this.pauseMediaDuringBreaks = true,
     this.breakMascot = true,
     this.highlightColor = HighlightColor.sage,
     this.appTheme = AppTheme.device,

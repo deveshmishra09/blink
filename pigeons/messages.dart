@@ -282,6 +282,10 @@ abstract class SystemApi {
 
   void openBatterySettings();
 
+  /// Opens [url] in the browser (or the app that handles it); false when
+  /// nothing on the phone can open it.
+  bool openUrl(String url);
+
   AppInfo appInfo();
 
   /// "home" or "settings" from the latest intent, given once; "home" after.

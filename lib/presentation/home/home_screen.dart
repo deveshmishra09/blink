@@ -13,6 +13,7 @@ import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
 import '../widgets/mascot.dart';
+import '../widgets/toast.dart';
 
 /// Home, layout A5 of v2-final (PRD FR-UI-10): header, title, the arc with
 /// the interval under it, the main action and four cards.
@@ -222,7 +223,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? BlinkActionPill(
             label: fix.$1,
             icon: Icons.arrow_forward,
-            onPressed: fix.$2,
+            onPressed: () async {
+              // Say why first, as onboarding does, then open the setting.
+              BlinkToast.warning(context, fix.$3, fix.$4);
+              await Future<void>.delayed(const Duration(milliseconds: 1200));
+              fix.$2();
+            },
           )
         : !s.breaksEnabled
         ? BlinkActionPill(
@@ -472,7 +478,8 @@ class _Cards extends ConsumerWidget {
     if (!today.enabled || today.ranges.isEmpty) return 'Not working today';
     final r = today.ranges.first;
     final more = today.ranges.length > 1 ? ' +${today.ranges.length - 1}' : '';
-    return 'Today ${hhmm(r.fromMinutes)}–${hhmm(r.toMinutes)}$more';
+    // No "Today": the card is about today, and 09:00–21:00 must fit.
+    return '${hhmm(r.fromMinutes)}–${hhmm(r.toMinutes)}$more';
   }
 
   @override
@@ -530,18 +537,29 @@ class _Cards extends ConsumerWidget {
 }
 
 /// The permission Home asks for in place of its action, with what opens
-/// it; null when nothing the current settings need is missing.
-(String, VoidCallback)? _permissionFix(
+/// it and why it is needed; null when nothing the current settings need
+/// is missing.
+(String, VoidCallback, String, String)? _permissionFix(
   Permissions? p,
   Settings d,
   UiBridge bridge,
 ) {
   if (p == null) return null;
   if (d.notificationType == NotificationType.popup && !p.overlay) {
-    return ('Allow Appear on top', bridge.openOverlaySettings);
+    return (
+      'Allow Appear on top',
+      bridge.openOverlaySettings,
+      'Appear on top needed',
+      'It shows breaks over apps',
+    );
   }
   if (!p.notifications) {
-    return ('Turn on notifications', bridge.openNotificationSettings);
+    return (
+      'Turn on notifications',
+      bridge.openNotificationSettings,
+      'Notifications needed',
+      'They say a break is due',
+    );
   }
   return null;
 }

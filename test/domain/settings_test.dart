@@ -28,10 +28,13 @@ void main() {
     expect(s.skipBreakEnabled, isFalse);
     expect(s.playSoundsWhenSilenced, isFalse);
     expect(s.highlightColor, HighlightColor.sage);
-    for (final day in [Weekday.saturday, Weekday.sunday]) {
-      expect(s.hoursFor(day).enabled, isFalse);
+    // Blink: 09:00 to 21:00 every day, weekends included (the desktop has
+    // 09:00 to 18:00, Monday to Friday).
+    for (final day in Weekday.values) {
+      expect(s.hoursFor(day).enabled, isTrue);
+      expect(s.hoursFor(day).ranges.single, defaultWorkingRange);
     }
-    expect(s.hoursFor(Weekday.monday).ranges.single, defaultWorkingRange);
+    expect(defaultWorkingRange.toMinutes, 21 * 60);
   });
 
   test('JSON uses desktop keys and wire values and round-trips', () {
@@ -42,7 +45,7 @@ void main() {
     expect(json['workingHoursMonday'], {
       'enabled': true,
       'ranges': [
-        {'fromMinutes': 540, 'toMinutes': 1080},
+        {'fromMinutes': 540, 'toMinutes': 1260},
       ],
     });
     final decoded = jsonDecode(jsonEncode(json)) as Map<String, Object?>;
@@ -121,14 +124,14 @@ void main() {
     );
   });
 
-  test('pauseMediaDuringBreaks defaults off and round-trips', () {
-    expect(Settings.defaults.pauseMediaDuringBreaks, isFalse);
-    final on = Settings.defaults.copyWith(pauseMediaDuringBreaks: true);
-    expect(Settings.fromJson(on.toJson()), on);
+  test('pauseMediaDuringBreaks defaults on and round-trips', () {
+    expect(Settings.defaults.pauseMediaDuringBreaks, isTrue);
+    final off = Settings.defaults.copyWith(pauseMediaDuringBreaks: false);
+    expect(Settings.fromJson(off.toJson()), off);
     expect(
       Settings.fromJson({'pauseMediaDuringBreaks': 'yes'})
           .pauseMediaDuringBreaks,
-      isFalse,
+      isTrue,
     );
   });
 }

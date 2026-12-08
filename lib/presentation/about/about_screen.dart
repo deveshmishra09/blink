@@ -5,6 +5,8 @@ import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
+import 'developer_screen.dart';
+import 'licenses_screen.dart';
 
 const String sourceUrl = 'https://github.com/deveshmishra09/blink';
 const String upstreamUrl = 'https://github.com/tom-james-watson/breaktimer-app';
@@ -81,6 +83,16 @@ class AboutScreen extends ConsumerWidget {
         BlinkList(
           children: [
             BlinkListRow(
+              icon: Icons.person_outline_rounded,
+              title: 'Developer',
+              subtitle: 'Who made Blink',
+              onTap: () => pushPage(context, const DeveloperScreen()),
+            ),
+          ],
+        ),
+        BlinkList(
+          children: [
+            BlinkListRow(
               icon: Icons.download_outlined,
               title: 'Import settings',
               onTap: () => _run(context, () async {
@@ -107,12 +119,7 @@ class AboutScreen extends ConsumerWidget {
             BlinkListRow(
               icon: Icons.description_outlined,
               title: 'Open source licences',
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'Blink',
-                applicationVersion: version?.versionName,
-                useRootNavigator: true,
-              ),
+              onTap: () => pushPage(context, const LicensesScreen()),
             ),
           ],
         ),

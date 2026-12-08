@@ -12,6 +12,7 @@ import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
+import '../widgets/toast.dart';
 
 /// Break colour sets: background and text (the first is the default).
 const List<(String, String, String)> colourSets = [
@@ -75,48 +76,63 @@ class LookScreen extends ConsumerWidget {
                 ],
               ),
               Divider(height: 1, thickness: 1, color: t.divider),
-              BlinkListRow(
-                title: 'Backdrop',
-                subtitle: 'Dim the screen behind',
-                enabled: popup,
-                trailing: BlinkToggle(
-                  value: d.showBackdrop,
-                  semanticLabel: 'Backdrop',
-                  onChanged: popup
-                      ? (v) =>
-                            ref.editSettings((s) => s.copyWith(showBackdrop: v))
-                      : null,
-                ),
-              ),
-              Divider(height: 1, thickness: 1, color: t.divider),
-              _LiveSlider(
-                value: d.backdropOpacity,
-                min: .2,
-                enabled: d.showBackdrop && popup,
-                label: 'Backdrop opacity',
-                leading: SizedBox(
-                  width: 52,
-                  child: Text(
-                    'Opacity',
-                    style: BlinkType.caption.copyWith(color: t.text2),
+              BlinkExplain(
+                why: popup ? null : _popupOnly,
+                child: BlinkListRow(
+                  title: 'Backdrop',
+                  subtitle: 'Dim the screen behind',
+                  enabled: popup,
+                  trailing: BlinkToggle(
+                    value: d.showBackdrop,
+                    semanticLabel: 'Backdrop',
+                    onChanged: popup
+                        ? (v) => ref.editSettings(
+                            (s) => s.copyWith(showBackdrop: v),
+                          )
+                        : null,
                   ),
                 ),
-                showPercent: true,
-                onDone: (v) =>
-                    ref.editSettings((s) => s.copyWith(backdropOpacity: v)),
               ),
               Divider(height: 1, thickness: 1, color: t.divider),
-              BlinkListRow(
-                title: 'Mascot',
-                subtitle: 'Blinks as a break starts',
-                enabled: popup,
-                trailing: BlinkToggle(
-                  value: d.breakMascot,
-                  semanticLabel: 'Mascot at the start of a break',
-                  onChanged: popup
-                      ? (v) =>
-                            ref.editSettings((s) => s.copyWith(breakMascot: v))
-                      : null,
+              BlinkExplain(
+                why: !popup
+                    ? _popupOnly
+                    : d.showBackdrop
+                    ? null
+                    : ('Backdrop is off', 'Turn it on to dim'),
+                child: _LiveSlider(
+                  value: d.backdropOpacity,
+                  min: .2,
+                  enabled: d.showBackdrop && popup,
+                  label: 'Backdrop opacity',
+                  leading: SizedBox(
+                    width: 52,
+                    child: Text(
+                      'Opacity',
+                      style: BlinkType.caption.copyWith(color: t.text2),
+                    ),
+                  ),
+                  showPercent: true,
+                  onDone: (v) =>
+                      ref.editSettings((s) => s.copyWith(backdropOpacity: v)),
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              BlinkExplain(
+                why: popup ? null : _popupOnly,
+                child: BlinkListRow(
+                  title: 'Mascot',
+                  subtitle: 'Blinks as a break starts',
+                  enabled: popup,
+                  trailing: BlinkToggle(
+                    value: d.breakMascot,
+                    semanticLabel: 'Mascot at the start of a break',
+                    onChanged: popup
+                        ? (v) => ref.editSettings(
+                            (s) => s.copyWith(breakMascot: v),
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ],
@@ -199,31 +215,17 @@ class _CustomColours extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: BlinkSpace.gap),
-        Row(
-          children: [
-            Expanded(
-              child: BlinkActionPill(
-                label: 'Reset',
-                icon: Icons.refresh,
-                quiet: true,
-                onPressed: () => ref.editSettings(
-                  (s) => s.copyWith(
-                    backgroundColor: Settings.defaults.backgroundColor,
-                    textColor: Settings.defaults.textColor,
-                    backdropOpacity: Settings.defaults.backdropOpacity,
-                  ),
-                ),
-              ),
+        BlinkConfirmBar(
+          cancelLabel: 'Reset',
+          onCancel: () => ref.editSettings(
+            (s) => s.copyWith(
+              backgroundColor: Settings.defaults.backgroundColor,
+              textColor: Settings.defaults.textColor,
+              backdropOpacity: Settings.defaults.backdropOpacity,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: BlinkActionPill(
-                label: 'Done',
-                icon: Icons.check,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ),
-          ],
+          ),
+          confirmLabel: 'Done',
+          onConfirm: () => Navigator.of(context).pop(),
         ),
       ],
     );
@@ -337,33 +339,39 @@ class _SoundSectionState extends ConsumerState<_SoundSection> {
                 ),
               ),
               Divider(height: 1, thickness: 1, color: t.divider),
-              _LiveSlider(
-                value: d.breakSoundVolume,
-                enabled: on,
-                label: 'Break sound volume',
-                leading: Icon(Icons.volume_mute, size: 18, color: t.text2),
-                trailing: Icon(Icons.volume_up, size: 18, color: t.text2),
-                onDone: (v) {
-                  edit((s) => s.copyWith(breakSoundVolume: v));
-                  if (on) _play(d.soundType, v);
-                },
+              BlinkExplain(
+                why: on ? null : _soundOff,
+                child: _LiveSlider(
+                  value: d.breakSoundVolume,
+                  enabled: on,
+                  label: 'Break sound volume',
+                  leading: Icon(Icons.volume_mute, size: 18, color: t.text2),
+                  trailing: Icon(Icons.volume_up, size: 18, color: t.text2),
+                  onDone: (v) {
+                    edit((s) => s.copyWith(breakSoundVolume: v));
+                    if (on) _play(d.soundType, v);
+                  },
+                ),
               ),
               Divider(height: 1, thickness: 1, color: t.divider),
-              BlinkListRow(
-                icon: Icons.notifications,
-                title: 'Play in silent mode',
-                subtitle: d.playSoundsWhenSilenced
-                    ? 'On: total silence still mutes'
-                    : 'Off: follows your ringer',
-                enabled: on,
-                trailing: BlinkToggle(
-                  value: d.playSoundsWhenSilenced,
-                  semanticLabel:
-                      'Play sounds in silent and Do Not Disturb modes',
-                  onChanged: on
-                      ? (v) =>
-                            edit((s) => s.copyWith(playSoundsWhenSilenced: v))
-                      : null,
+              BlinkExplain(
+                why: on ? null : _soundOff,
+                child: BlinkListRow(
+                  icon: Icons.notifications,
+                  title: 'Play in silent mode',
+                  subtitle: d.playSoundsWhenSilenced
+                      ? 'On: total silence still mutes'
+                      : 'Off: follows your ringer',
+                  enabled: on,
+                  trailing: BlinkToggle(
+                    value: d.playSoundsWhenSilenced,
+                    semanticLabel:
+                        'Play sounds in silent and Do Not Disturb modes',
+                    onChanged: on
+                        ? (v) =>
+                              edit((s) => s.copyWith(playSoundsWhenSilenced: v))
+                        : null,
+                  ),
                 ),
               ),
               Divider(height: 1, thickness: 1, color: t.divider),
@@ -382,33 +390,36 @@ class _SoundSectionState extends ConsumerState<_SoundSection> {
           ),
         ),
         const SizedBox(height: BlinkSpace.gap),
-        IgnorePointer(
-          ignoring: !on,
-          child: AnimatedOpacity(
-            opacity: on ? 1 : .45,
-            duration: const Duration(milliseconds: 180),
-            child: BlinkCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, e) in sounds.indexed) ...[
-                    if (i > 0)
-                      Divider(height: 1, thickness: 1, color: t.divider),
-                    _SoundRow(
-                      label: e.value,
-                      enabled: on,
-                      selected: on && d.soundType == e.key,
-                      playing: _playing == e.key,
-                      onTap: () {
-                        if (_playing == e.key) return _stop();
-                        if (d.soundType != e.key) {
-                          edit((s) => s.copyWith(soundType: e.key));
-                        }
-                        _play(e.key, d.breakSoundVolume);
-                      },
-                    ),
+        BlinkExplain(
+          why: on ? null : _soundOff,
+          child: IgnorePointer(
+            ignoring: !on,
+            child: AnimatedOpacity(
+              opacity: on ? 1 : .45,
+              duration: const Duration(milliseconds: 180),
+              child: BlinkCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, e) in sounds.indexed) ...[
+                      if (i > 0)
+                        Divider(height: 1, thickness: 1, color: t.divider),
+                      _SoundRow(
+                        label: e.value,
+                        enabled: on,
+                        selected: on && d.soundType == e.key,
+                        playing: _playing == e.key,
+                        onTap: () {
+                          if (_playing == e.key) return _stop();
+                          if (d.soundType != e.key) {
+                            edit((s) => s.copyWith(soundType: e.key));
+                          }
+                          _play(e.key, d.breakSoundVolume);
+                        },
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -417,6 +428,12 @@ class _SoundSectionState extends ConsumerState<_SoundSection> {
     );
   }
 }
+
+const (String, String) _popupOnly = (
+  'Popup breaks only',
+  'Pick Popup in Schedule',
+);
+const (String, String) _soundOff = ('Sound is off', 'Turn on Break sound');
 
 /// One sound: a play glyph that turns into pause while it plays, the
 /// name, a tick when chosen.

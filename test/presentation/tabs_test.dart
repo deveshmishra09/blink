@@ -9,6 +9,7 @@ import 'package:blink/presentation/widgets/blink.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/desktop_hours.dart';
 import 'fake_bridge.dart';
 
 Finder toggle(String label) =>
@@ -107,20 +108,14 @@ void main() {
     testWidgets('D07 a day: enable, add and remove ranges, copy', (
       tester,
     ) async {
-      final bridge = await show(
-        tester,
-        const ScheduleScreen(),
-        Settings.defaults.copyWith(workingHoursEnabled: true),
-      );
+      final bridge = await show(tester, const ScheduleScreen(), desktopHours);
       await tester.tap(find.bySemanticsLabel(RegExp('^Sunday')));
       await tester.pumpAndSettle();
       expect(find.text('Breaks on Sunday'), findsOneWidget);
       await tester.tap(toggle('Breaks on Sunday'));
       await tester.pumpAndSettle();
       expect(bridge.saved.hoursFor(Weekday.sunday).enabled, isTrue);
-      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, [
-        defaultWorkingRange,
-      ]);
+      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, [_desktopRange]);
       // One range: no remove button (the last range stays).
       expect(find.bySemanticsLabel('Remove range'), findsNothing);
       // Add range drafts a range that does not overlap; nothing is saved
@@ -131,10 +126,10 @@ void main() {
       expect(find.text('18:05'), findsOneWidget);
       expect(find.text('19:05'), findsOneWidget);
       expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(1));
-      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
+      await tester.tap(_traySave);
       await tester.pumpAndSettle();
       expect(bridge.saved.hoursFor(Weekday.sunday).ranges, [
-        defaultWorkingRange,
+        _desktopRange,
         const WorkingHoursRange(fromMinutes: 1085, toMinutes: 1145),
       ]);
       expect(find.text('Hours saved'), findsOneWidget);
@@ -146,7 +141,7 @@ void main() {
       expect(find.bySemanticsLabel('Remove range'), findsNWidgets(2));
       await tester.tap(find.bySemanticsLabel('Remove range').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
+      await tester.tap(_traySave);
       await tester.pumpAndSettle();
       expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(1));
       await tester.pump(const Duration(seconds: 4));
@@ -166,11 +161,7 @@ void main() {
     testWidgets('D07 a From time from the wheel follows the desktop rule', (
       tester,
     ) async {
-      final bridge = await show(
-        tester,
-        const ScheduleScreen(),
-        Settings.defaults.copyWith(workingHoursEnabled: true),
-      );
+      final bridge = await show(tester, const ScheduleScreen(), desktopHours);
       await tester.tap(find.bySemanticsLabel(RegExp('^Monday')));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('From 09:00'));
@@ -192,7 +183,7 @@ void main() {
         bridge.saved.hoursFor(Weekday.monday).ranges.first.fromMinutes,
         9 * 60,
       );
-      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
+      await tester.tap(_traySave);
       await tester.pumpAndSettle();
       expect(
         bridge.saved.hoursFor(Weekday.monday).ranges.first.fromMinutes,
@@ -272,13 +263,13 @@ void main() {
     });
   });
 
-  testWidgets('Pause media during breaks is off, and turns on', (tester) async {
+  testWidgets('Pause media during breaks is on, and turns off', (tester) async {
     final bridge = await show(tester, const LookScreen());
     await reveal(tester, toggle('Pause media during breaks'));
     expect(find.text('Music and video stop'), findsOneWidget);
     await tester.tap(toggle('Pause media during breaks'));
     await tester.pumpAndSettle();
-    expect(bridge.saved.pauseMediaDuringBreaks, isTrue);
+    expect(bridge.saved.pauseMediaDuringBreaks, isFalse);
   });
 
   group('Settings', () {
@@ -330,20 +321,38 @@ void main() {
     });
 
     testWidgets('D02 notifications disable immediate start', (tester) async {
-      await show(
+      final bridge = await show(
         tester,
         const SettingsScreen(),
         Settings.defaults.copyWith(
           notificationType: NotificationType.notification,
         ),
       );
-      // Notification breaks always warn: the switch is locked on.
-      expect(toggleOn(tester, 'Warn before breaks'), isFalse);
+      // Notification breaks always warn: the switch stays on, drawn like
+      // any other, and a tap says why instead of changing it.
       expect(
         tester.widget<BlinkToggle>(toggle('Warn before breaks')).value,
         isTrue,
       );
+      await tester.tap(toggle('Warn before breaks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Locked on'), findsOneWidget);
+      // Nothing saved: the tap only explains.
+      expect(bridge.calls.where((c) => c == 'save'), isEmpty);
       expect(toggleOn(tester, 'Snooze'), isTrue);
+    });
+
+    testWidgets('locked controls explain themselves when tapped', (
+      tester,
+    ) async {
+      await show(tester, const SettingsScreen(), _warned);
+      await tester.tap(find.text('Snooze'));
+      await tester.pumpAndSettle();
+      await tester.tap(toggle('Snooze'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Snooze for'));
+      await tester.pumpAndSettle();
+      expect(find.text('Snooze is off'), findsOneWidget);
     });
 
     testWidgets('a highlight applies at once', (tester) async {
@@ -445,3 +454,11 @@ void main() {
     });
   });
 }
+
+const _desktopRange = WorkingHoursRange(fromMinutes: 540, toMinutes: 1080);
+
+/// Save in the schedule's confirm bar (not the wheel sheet's).
+final Finder _traySave = find.descendant(
+  of: find.byType(BlinkConfirmBar),
+  matching: find.text('Save'),
+);

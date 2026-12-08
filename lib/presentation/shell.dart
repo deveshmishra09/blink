@@ -141,7 +141,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: BlinkSpace.edge + pad.bottom,
+                // Close to the foot: just clear of the gesture bar (or 8 px
+                // above the edge with buttons).
+                bottom: tabBarFoot(context),
                 child: IgnorePointer(
                   ignoring: keyboard,
                   child: AnimatedOpacity(
@@ -185,7 +187,7 @@ EdgeInsets pageInsets(BuildContext context) {
           : BlinkSpace.edgeLandscape,
       0,
       10 + pad.right + 46 + 12 + BlinkSpace.gap,
-      BlinkSpace.edge + pad.bottom,
+      tabBarFoot(context),
     );
   }
   return EdgeInsets.fromLTRB(
@@ -196,13 +198,19 @@ EdgeInsets pageInsets(BuildContext context) {
   );
 }
 
+/// The portrait bar's distance from the screen's foot: the system's
+/// gesture area and no more, or 8 px where there is none.
+double tabBarFoot(BuildContext context) {
+  final inset = MediaQuery.paddingOf(context).bottom;
+  return inset > 0 ? inset : 8;
+}
+
 /// Room a tab page leaves at its foot: clear of the bar in portrait (the
-/// bar, its 16 px margin and one 12 px gap), a plain margin in landscape.
+/// bar, its foot and one 12 px gap); in landscape just the foot.
 double tabBarClearance(BuildContext context) =>
-    (context.layoutClass == LayoutClass.landscape
-        ? BlinkSpace.edge
-        : BlinkSpace.edge + tabBarExtent + BlinkSpace.gap) +
-    MediaQuery.paddingOf(context).bottom;
+    context.layoutClass == LayoutClass.landscape
+    ? tabBarFoot(context)
+    : tabBarFoot(context) + tabBarExtent + BlinkSpace.gap;
 
 /// Rebuilds the shell when a tab's stack changes, so Back knows whether
 /// the open tab has a page to pop.
@@ -251,10 +259,16 @@ class BlinkPage extends StatelessWidget {
     this.action,
     this.leading,
     this.tray,
+    this.body,
   });
 
   final String title;
   final List<Widget> children;
+
+  /// In place of the scrolling [children]: a body laid out on the page
+  /// margins that scrolls only where it chooses (a fixed side panel next
+  /// to a list). Its top sits level with the landscape rail.
+  final Widget? body;
   final bool back;
 
   /// A bar pinned to the page's foot, over the list (Save / Discard); the
@@ -285,23 +299,36 @@ class BlinkPage extends StatelessWidget {
           Expanded(
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: ListView(
-                    controller: root ? TabScroll.of(context) : null,
-                    padding: insets.copyWith(
-                      top: 0,
-                      bottom:
-                          insets.bottom +
-                          (tray == null ? 0 : 56 + BlinkSpace.gap),
+                if (body != null)
+                  Positioned.fill(
+                    child: Padding(
+                      padding: insets.copyWith(
+                        top: context.layoutClass == LayoutClass.landscape
+                            ? railTop(context) - top - 48
+                            : BlinkSpace.gap,
+                        bottom: 0,
+                      ),
+                      child: body,
                     ),
-                    children: [
-                      if (context.layoutClass == LayoutClass.expanded)
-                        _TwoColumns(children: children)
-                      else
-                        ...spaced(children),
-                    ],
+                  )
+                else
+                  Positioned.fill(
+                    child: ListView(
+                      controller: root ? TabScroll.of(context) : null,
+                      padding: insets.copyWith(
+                        top: 0,
+                        bottom:
+                            insets.bottom +
+                            (tray == null ? 0 : 104 + BlinkSpace.gap),
+                      ),
+                      children: [
+                        if (context.layoutClass == LayoutClass.expanded)
+                          _TwoColumns(children: children)
+                        else
+                          ...spaced(children),
+                      ],
+                    ),
                   ),
-                ),
                 if (tray != null)
                   Positioned(
                     left: insets.left,

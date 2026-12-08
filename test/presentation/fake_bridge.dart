@@ -117,6 +117,12 @@ final class FakeBridge implements UiBridge {
   Future<void> openBatterySettings() async => calls.add('openBatterySettings');
 
   @override
+  Future<bool> openUrl(String url) async {
+    calls.add('openUrl $url');
+    return true;
+  }
+
+  @override
   Future<AppVersion> appInfo() async => (
     versionName: '1.0.0',
     versionCode: 1,

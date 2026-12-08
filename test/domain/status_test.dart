@@ -4,6 +4,8 @@ import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/desktop_hours.dart';
+
 void main() {
   final now = DateTime(2026, 8, 24, 10);
   BreakState scheduled(Duration until) => BreakState(
@@ -49,7 +51,7 @@ void main() {
     final evening = DateTime(2026, 8, 24, 20);
     final s = computeStatus(
       BreakState(lastCompletedBreakTime: evening),
-      Settings.defaults.copyWith(breaksEnabled: false),
+      desktopHours.copyWith(breaksEnabled: false),
       evening,
     );
     expect(s.lines, ['Outside of working hours']);
@@ -118,7 +120,7 @@ void main() {
     final evening = DateTime(2026, 8, 24, 20);
     final outside = computeStatus(
       BreakState(lastCompletedBreakTime: evening),
-      Settings.defaults.copyWith(workingHoursEnabled: true),
+      desktopHours,
       evening,
     );
     expect(outside.outsideWorkingHours, isTrue);

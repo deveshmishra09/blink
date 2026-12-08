@@ -22,6 +22,10 @@ abstract final class BlinkToast {
   static void error(BuildContext context, String title, String message) =>
       _show(context, _Kind.error, title, message);
 
+  /// Context, not a problem: why a control is locked, what unlocks it.
+  static void info(BuildContext context, String title, String message) =>
+      _show(context, _Kind.info, title, message);
+
   static void _show(
     BuildContext context,
     _Kind kind,
@@ -39,7 +43,7 @@ abstract final class BlinkToast {
   }
 }
 
-enum _Kind { success, warning, error }
+enum _Kind { success, warning, error, info }
 
 class _ToastBody extends StatelessWidget {
   const _ToastBody({
@@ -67,6 +71,7 @@ class _ToastBody extends StatelessWidget {
         Icons.error_outline_rounded,
         Icons.close_rounded,
       ),
+      _Kind.info => (t.text1, Icons.info_outline_rounded, Icons.lock_outline),
     };
     final symbolColor = kind == _Kind.success ? t.highlight : accent;
     return DefaultTextStyle(
@@ -146,6 +151,38 @@ class _Host extends StatelessWidget {
       cardColor: dark ? const Color(0xFF18181B) : t.navBg,
       shadowColor: dark ? const Color(0x66000000) : const Color(0x3310131C),
       child: child,
+    );
+  }
+}
+
+/// Why a control can't be used right now: while [why] is set, a tap
+/// anywhere on [child] raises an info toast with the reason and what
+/// unlocks it, instead of doing nothing. With [why] null, [child] as is.
+class BlinkExplain extends StatelessWidget {
+  const BlinkExplain({required this.why, required this.child, super.key});
+
+  /// Title and message, both short (one line each in the toast).
+  final (String, String)? why;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final why = this.why;
+    if (why == null) return child;
+    return Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: Semantics(
+            button: true,
+            hint: '${why.$1}. ${why.$2}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => BlinkToast.info(context, why.$1, why.$2),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

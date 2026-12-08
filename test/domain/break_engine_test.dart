@@ -6,6 +6,7 @@ import 'package:blink/domain/idle_state.dart';
 import 'package:blink/domain/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/desktop_hours.dart';
 import 'engine_harness.dart';
 
 const _f = 60; // frequency used by the short scenarios
@@ -427,7 +428,7 @@ void main() {
   });
 
   group('working hours', () {
-    const officeHours = Settings(
+    final officeHours = desktopHours.copyWith(
       breakFrequencySeconds: _f,
       breakLengthSeconds: 2 * 60,
       soundType: SoundType.blip,

@@ -2,8 +2,10 @@ import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/working_hours.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/desktop_hours.dart';
+
 void main() {
-  const s = Settings.defaults;
+  final s = desktopHours;
   DateTime monday(int h, int m, [int sec = 0]) =>
       DateTime(2026, 8, 24, h, m, sec);
 
@@ -82,7 +84,7 @@ void main() {
 
   test('nextWorkingStart skips days off and returns null when off', () {
     final friday = DateTime(2026, 8, 28, 19);
-    final s = Settings.defaults.copyWith(workingHoursEnabled: true);
+    final s = desktopHours;
     // Saturday and Sunday are off by default: Monday 09:00.
     expect(nextWorkingStart(friday, s), DateTime(2026, 8, 31, 9));
     expect(
@@ -108,7 +110,7 @@ void main() {
 
     test('a new range goes after the last one, on a 5 minute mark', () {
       expect(freeRange([]), defaultWorkingRange);
-      expect(freeRange([defaultWorkingRange]), r(1085, 1145));
+      expect(freeRange([defaultWorkingRange]), r(1265, 1325));
       // Short of room at the end of the day: the free time is shorter.
       expect(freeRange([r(540, 1400)]), r(1405, 1439));
     });
