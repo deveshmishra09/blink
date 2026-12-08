@@ -21,7 +21,8 @@ void main() {
       'soundType': 'PING',
     });
     expect(stored.settings.breakFrequencySeconds, 900);
-    expect(stored.settings.soundType, SoundType.ping);
+    // Ping is no longer shipped: it plays Blip.
+    expect(stored.settings.soundType, SoundType.blip);
   });
 
   test('a bare pre-v1 settings object is migrated', () {

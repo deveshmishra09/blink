@@ -8,6 +8,7 @@ import '../../domain/break_state.dart';
 import '../../domain/formatting.dart';
 import '../../domain/settings.dart';
 import '../theme.dart';
+import '../widgets/mascot.dart';
 
 /// easeOutQuad-like curve BreakTimer uses for the card (Study Table 6.5).
 const Cubic breakCurve = Cubic(0.25, 0.46, 0.45, 0.94);
@@ -113,9 +114,16 @@ double breakPageAlpha(double backdropOpacity) =>
   return (totalMs == 0 ? 1.0 : 1 - leftMs / totalMs, leftMs);
 }
 
-/// The full-screen break (v2-final section 9): title, a 60-tick ring that
-/// drains clockwise around a breathing disc with the time, the message,
-/// and slide to end.
+/// How long the mascot blinks in the ring before the breathing disc takes
+/// over (one pass of its loop).
+const Duration mascotIntro = Duration(milliseconds: 7600);
+
+/// The full-screen break (v5): cue, title, a 60-tick ring that drains
+/// clockwise around a breathing disc with the time, the message, and
+/// slide to end. As the break starts the mascot blinks once in the ring
+/// above the time left. In landscape the ring fills the height on the
+/// left; beside it one centred block: cue, title, message, progress with
+/// the end time, then the slider.
 class BreakScreen extends StatelessWidget {
   const BreakScreen({
     required this.session,
@@ -140,23 +148,40 @@ class BreakScreen extends StatelessWidget {
     final onHighlight = Color(settings.highlightColor.onArgb);
     final (fraction, leftMs) = breakProgress(session, now);
     final still = MediaQuery.disableAnimationsOf(context);
+    final elapsed = now.difference(session.phaseStartedAt);
+    final intro =
+        settings.breakMascot && !still && elapsed < mascotIntro && !closing;
     // 4 s in, 4 s out, from the start of the break.
-    final cycle =
-        (now.difference(session.phaseStartedAt).inMilliseconds % 8000) / 8000;
+    final cycle = (elapsed.inMilliseconds % 8000) / 8000;
     final inhale = cycle < .5;
     final eased = Curves.easeInOut.transform(
       inhale ? cycle * 2 : 2 - cycle * 2,
     );
     final scale = still ? 1.0 : .82 + .18 * eased;
+    final size = MediaQuery.sizeOf(context);
+    final landscape = size.width > size.height && size.height < 520;
     final kicker = Text(
-      still ? 'Breathe' : (inhale ? 'Breathe in' : 'Breathe out'),
+      intro
+          ? 'Close your eyes'
+          : still
+          ? 'Breathe'
+          : (inhale ? 'Breathe in' : 'Breathe out'),
+      textAlign: landscape ? TextAlign.start : TextAlign.center,
       style: TextStyle(fontSize: 13, color: foreground.withValues(alpha: .6)),
     );
+    // Portrait caps the title at three lines so the ring keeps its room
+    // (a screen reader still reads it whole); landscape scrolls it with
+    // the message.
     final title = Text(
       settings.breakTitle,
-      textAlign: TextAlign.center,
+      maxLines: landscape ? null : 3,
+      overflow: landscape ? null : TextOverflow.ellipsis,
+      textAlign: landscape ? TextAlign.start : TextAlign.center,
       style: TextStyle(
-        fontSize: 30,
+        // A short landscape screen gets a smaller title so the message
+        // still shows beside the ring.
+        fontSize: landscape ? (size.height < 400 ? 26 : 34) : 28,
+        height: 1.1,
         fontWeight: FontWeight.w300,
         letterSpacing: -1,
         color: foreground,
@@ -164,14 +189,25 @@ class BreakScreen extends StatelessWidget {
     );
     final message = Text(
       settings.breakMessage,
-      textAlign: TextAlign.center,
+      textAlign: landscape ? TextAlign.start : TextAlign.center,
       style: TextStyle(
-        fontSize: 15,
+        fontSize: 14.5,
         height: 1.55,
         color: foreground.withValues(alpha: .72),
       ),
     );
-    // The ring at 250 px, or smaller when the screen is short (dynamic).
+    final time = Text(
+      remaining(leftMs),
+      style: TextStyle(
+        fontSize: 46,
+        fontWeight: FontWeight.w300,
+        letterSpacing: -2,
+        color: intro ? foreground : onHighlight,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    // The ring at its size; inside it the mascot over the time, or the
+    // breathing disc with the time.
     Widget ring(double size) => Semantics(
       label: 'Time remaining',
       liveRegion: true,
@@ -187,29 +223,56 @@ class BreakScreen extends StatelessWidget {
             tick: foreground.withValues(alpha: .16),
           ),
           child: Center(
-            child: Container(
-              width: size * .616 * scale,
-              height: size * .616 * scale,
-              decoration: BoxDecoration(
-                color: highlight,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: FittedBox(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    remaining(leftMs),
-                    style: TextStyle(
-                      fontSize: 46,
-                      fontWeight: FontWeight.w300,
-                      letterSpacing: -2,
-                      color: onHighlight,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 400),
+              child: intro
+                  ? SizedBox(
+                      key: const ValueKey('mascot'),
+                      width: size * .62,
+                      height: size * .62,
+                      child: FittedBox(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const BlinkMascot(size: 120),
+                            Transform.translate(
+                              offset: const Offset(0, -6),
+                              child: DefaultTextStyle.merge(
+                                style: const TextStyle(fontSize: 30),
+                                child: Text(
+                                  remaining(leftMs),
+                                  style: TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w300,
+                                    letterSpacing: -1.2,
+                                    color: foreground,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Container(
+                      key: const ValueKey('disc'),
+                      width: size * .616 * scale,
+                      height: size * .616 * scale,
+                      decoration: BoxDecoration(
+                        color: highlight,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: time,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         ),
@@ -226,94 +289,147 @@ class BreakScreen extends StatelessWidget {
             onEnd: () => onPressed(OverlayButton.end),
           )
         : null;
-    final size = MediaQuery.sizeOf(context);
-    final landscape = size.width > size.height && size.height < 520;
+    final end = session.endTime;
+    final meta = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 4,
+            child: ColoredBox(
+              color: foreground.withValues(alpha: .1),
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: fraction.clamp(0.0, 1.0),
+                child: ColoredBox(color: highlight),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        DefaultTextStyle.merge(
+          style: TextStyle(
+            fontSize: 12.5,
+            color: foreground.withValues(alpha: .6),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('${remaining(leftMs)} left'),
+              if (end != null)
+                Text(
+                  'Ends at ${end.hour.toString().padLeft(2, '0')}:'
+                  '${end.minute.toString().padLeft(2, '0')}',
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final pad = MediaQuery.paddingOf(context);
     return Material(
       type: MaterialType.transparency,
-      child: SafeArea(
-        child: landscape
-            // Landscape (adaptive): the ring on the left at the screen's
-            // height, the words and the slide on the right.
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, c) => Center(
-                          child: ring(
-                            math.min(250, math.min(c.maxWidth, c.maxHeight)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 22),
-                    Expanded(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  children: [
-                                    const SizedBox(height: 8),
-                                    kicker,
-                                    const SizedBox(height: 6),
-                                    title,
-                                    const SizedBox(height: 14),
-                                    message,
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (slide != null) ...[
-                              const SizedBox(height: 12),
-                              slide,
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(22, 40, 22, 24),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+      child: landscape
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(
+                26 + pad.left,
+                16 + pad.top,
+                16 + pad.right,
+                16 + pad.bottom,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, c) =>
+                        Center(child: ring(math.min(288, c.maxHeight))),
+                  ),
+                  const SizedBox(width: 28),
+                  // One centred group. Long words scroll on their own (with
+                  // fading edges); the cue, the progress with the end time
+                  // and the slider stay pinned and always in view.
+                  Expanded(
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              kicker,
-                              const SizedBox(height: 6),
-                              title,
-                              const SizedBox(height: 18),
-                              Flexible(
-                                child: LayoutBuilder(
-                                  builder: (context, c) => ring(
-                                    math.min(
-                                      250,
-                                      math.min(c.maxWidth, c.maxHeight),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              message,
-                            ],
+                        kicker,
+                        const SizedBox(height: 4),
+                        Flexible(
+                          child: BreakWords(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                title,
+                                const SizedBox(height: 10),
+                                message,
+                              ],
+                            ),
                           ),
                         ),
-                        ?slide,
+                        const SizedBox(height: 16),
+                        meta,
+                        if (slide != null) ...[
+                          const SizedBox(height: 16),
+                          slide,
+                        ],
                       ],
                     ),
                   ),
+                ],
+              ),
+            )
+          : Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                pad.top + 26,
+                16,
+                16 + pad.bottom,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  // What is left under the title is shared 3 : 2 between
+                  // the ring (at most 250) and the message; a long message
+                  // scrolls in its share with fading edges, so the ring and
+                  // the slider never move and nothing overflows.
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          children: [
+                            kicker,
+                            const SizedBox(height: 6),
+                            title,
+                            const SizedBox(height: 22),
+                            Flexible(
+                              flex: 3,
+                              child: LayoutBuilder(
+                                builder: (context, c) => ring(
+                                  math.min(
+                                    250,
+                                    math.min(c.maxWidth, c.maxHeight),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Flexible(
+                              flex: 2,
+                              child: BreakWords(child: message),
+                            ),
+                            if (slide != null) const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                      ?slide,
+                    ],
+                  ),
                 ),
               ),
-      ),
+            ),
     );
   }
 }
@@ -432,7 +548,10 @@ class _SlideToEndState extends State<SlideToEnd>
               decoration: BoxDecoration(
                 color: fg.withValues(alpha: .1),
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: fg.withValues(alpha: .14)),
+                border: Border.all(
+                  color: fg.withValues(alpha: .14),
+                  width: context.hairline,
+                ),
               ),
               child: Stack(
                 alignment: Alignment.centerLeft,
@@ -530,7 +649,13 @@ class BreakCard extends StatelessWidget {
     final (fraction, leftMs) = breakProgress(session, now);
     return Material(
       color: background,
-      borderRadius: BorderRadius.circular(30),
+      shape: squircle(
+        BlinkRadii.card,
+        side: BorderSide(
+          color: foreground.withValues(alpha: .12),
+          width: context.hairline,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -549,6 +674,8 @@ class BreakCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       settings.breakTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 20,
                         letterSpacing: -.4,
@@ -627,6 +754,99 @@ class BreakCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The break's words when they may not fit: they scroll on their own and
+/// fade out at an edge that has more beyond it, so the time left and the
+/// slider around them stay put. Short words take only their own height.
+class BreakWords extends StatefulWidget {
+  const BreakWords({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<BreakWords> createState() => _BreakWordsState();
+}
+
+class _BreakWordsState extends State<BreakWords> {
+  final ScrollController _scroll = ScrollController();
+  bool _above = false;
+  bool _below = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Scroll notifications do not report the first layout: check after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void didUpdateWidget(BreakWords oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _check() {
+    if (!mounted || !_scroll.hasClients) return;
+    final m = _scroll.position;
+    if (!m.hasContentDimensions) return;
+    final above = m.extentBefore > 0.5;
+    final below = m.extentAfter > 0.5;
+    if (above == _above && below == _below) return;
+    setState(() {
+      _above = above;
+      _below = below;
+    });
+  }
+
+  bool _changed(Notification _) {
+    // Metrics arrive during layout: apply them after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const fade = 24.0;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _changed,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _changed,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final h = c.maxHeight.isFinite ? c.maxHeight : 0.0;
+            final stop = h == 0 ? 0.0 : (fade / h).clamp(0.0, 0.5);
+            return ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  _above ? const Color(0x00000000) : const Color(0xFF000000),
+                  const Color(0xFF000000),
+                  const Color(0xFF000000),
+                  _below ? const Color(0x00000000) : const Color(0xFF000000),
+                ],
+                stops: [0, stop, 1 - stop, 1],
+              ).createShader(rect),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                // Clamped: no glow or stretch inside the break.
+                physics: const ClampingScrollPhysics(),
+                child: widget.child,
+              ),
+            );
+          },
         ),
       ),
     );

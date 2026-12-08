@@ -4,15 +4,20 @@ import 'package:blink/domain/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('defaults match BreakTimer defaultSettings', () {
+  test('defaults match BreakTimer defaultSettings, phone timings aside', () {
     const s = Settings.defaults;
-    expect(s.breakFrequencySeconds, 1680);
-    expect(s.breakLengthSeconds, 120);
+    // A break every 20 minutes for 20 seconds (the desktop's are 28 and 2
+    // minutes): the 20-20-20 eye rule, short enough to keep.
+    expect(s.breakFrequencySeconds, 1200);
+    expect(s.breakLengthSeconds, 20);
     expect(s.postponeLengthSeconds, 180);
     expect(s.postponeLimit, 0);
-    expect(s.idleResetLengthSeconds, 300);
+    expect(s.idleResetLengthSeconds, 120);
     expect(s.notificationType, NotificationType.popup);
-    expect(s.soundType, SoundType.gong);
+    // Blink's default sound is the soft Nudge at 70 % (the desktop's is
+    // Gong at full volume).
+    expect(s.soundType, SoundType.nudge);
+    expect(s.breakSoundVolume, 0.7);
     expect(s.breakTitle, 'Time for a break.');
     expect(
       s.breakMessage,
@@ -33,7 +38,7 @@ void main() {
     final json = Settings.defaults.toJson();
     expect(json['notificationType'], 'POPUP');
     expect(json['trayTextMode'], 'TIME_TO_NEXT_BREAK');
-    expect(json['soundType'], 'GONG');
+    expect(json['soundType'], 'NUDGE');
     expect(json['workingHoursMonday'], {
       'enabled': true,
       'ranges': [

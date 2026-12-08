@@ -97,6 +97,7 @@ const _quick = Settings(
   workingHoursEnabled: false,
   breakFrequencySeconds: 60,
   idleResetLengthSeconds: 5,
+  immediatelyStartBreaks: false,
 );
 
 Future<Rig> started(Directory dir, {Settings settings = _quick}) async {

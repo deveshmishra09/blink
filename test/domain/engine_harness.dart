@@ -7,8 +7,26 @@ import 'package:blink/domain/settings.dart';
 /// Monday 2026-08-24 09:00 local, the date used by BreakTimer's own tests.
 final DateTime monday9am = DateTime(2026, 8, 24, 9);
 
+/// BreakTimer's timings and sound, which the parity scenarios assume
+/// (Blink's own defaults are shorter and skip the warning strip: see
+/// `Settings`).
+const Settings desktopTimings = Settings(
+  breakFrequencySeconds: 28 * 60,
+  breakLengthSeconds: 2 * 60,
+  soundType: SoundType.blip,
+  breakSoundVolume: 1,
+  immediatelyStartBreaks: false,
+);
+
 /// Settings for scheduler tests: working hours off so the clock can run.
-const Settings anyTime = Settings(workingHoursEnabled: false);
+const Settings anyTime = Settings(
+  workingHoursEnabled: false,
+  breakFrequencySeconds: 28 * 60,
+  breakLengthSeconds: 2 * 60,
+  soundType: SoundType.blip,
+  breakSoundVolume: 1,
+  immediatelyStartBreaks: false,
+);
 
 /// Drives [reduce] with a simulated clock and records every effect.
 final class EngineHarness {

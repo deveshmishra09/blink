@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Blink v6 redesign (draft)</title>
+
+<style>@font-face{font-family:"Urbanist";src:url("assets/fonts/Urbanist-VF.ttf") format("truetype");font-weight:100 900;font-display:block}.strip .eye.mas{background:transparent}.land .brk.bl{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:stretch;padding:16px 16px 16px 26px}.brk.bl .rt2{display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-width:0;gap:20px}.brk.bl .meta{display:flex;flex-direction:column;gap:8px}.brk.bl .meta .pb{height:4px;border-radius:4px;background:rgb(255 255 255 / .1)}.brk.bl .meta .pb i{display:block;height:100%;border-radius:4px;background:var(--hi)}.brk.bl .meta .ln{display:flex;justify-content:space-between;font-size:12.5px;opacity:.6;font-variant-numeric:tabular-nums}.brk.bl .k,.brk.bl .title,.brk.bl .msg{text-align:left}.brk.bl .title{font-size:34px;margin-top:4px;line-height:1.1}.brk.bl .msg{margin-top:10px}</style>
+<style>
+/* Shape rule: one radius family, concentric, every corner a squircle (G2).
+   Card 30 outer / 24 inner (ring 6). Inside a card: 14 (tiles, boxes, preview).
+   Small: 10 (icon tiles, toggles) with 7 inside them (inner = outer - inset).
+   Circles and stadium pills stay round. */
+:root{--font:"Urbanist",system-ui,sans-serif;--hi:#A9C2A0;--on-hi:#11200F;--r-card:30px;--r-in:24px;--r-mid:14px;--r-sm:10px;--r-xs:7px}
+.light{--page:#FFFFFF;--card:#FFFFFF;--wash:rgb(0 0 0 / .02);--border:#E4E4E7;--divider:rgb(228 228 231 / .5);--muted:#F4F4F5;--tilebg:rgb(244 244 245 / .4);--text-1:#09090B;--text-2:#71717A;--text-3:rgb(113 113 122 / .7);--solid:#18181B;--on-solid:#FAFAFA;--tick:rgb(0 0 0 / .12);--hl:rgb(255 255 255 / .6);--scrim:rgb(0 0 0 / .3);--navshadow:0 6px 20px rgb(0 0 0 / .10);--navbg:#FFFFFF}
+.dark{--page:#09090B;--card:#09090B;--wash:rgb(255 255 255 / .035);--border:#27272A;--divider:rgb(39 39 42 / .5);--muted:#27272A;--tilebg:rgb(39 39 42 / .4);--text-1:#FAFAFA;--text-2:#A1A1AA;--text-3:rgb(161 161 170 / .7);--solid:#FAFAFA;--on-solid:#18181B;--tick:rgb(255 255 255 / .14);--hl:rgb(255 255 255 / .06);--scrim:rgb(0 0 0 / .6);--navshadow:0 6px 20px rgb(0 0 0 / .5);--navbg:#18181B}
+*{box-sizing:border-box}
+.bz,.bz>.in,.sq,.sq i,.seg,.seg span,.tb,.sheet,.rule span,.appicon{position:relative}
+body{margin:0;font-family:var(--font);background:#E6E5E1;color:#151515;-webkit-font-smoothing:antialiased}
+header.doc{padding:40px 48px 8px;max-width:1500px}
+header.doc h1{font-weight:400;font-size:34px;letter-spacing:-.03em;margin:0 0 8px}
+header.doc p{margin:0 0 6px;color:#555;font-size:14px;line-height:1.55;max-width:920px}
+section{padding:24px 48px 8px}
+section h2{font-weight:500;font-size:20px;letter-spacing:-.02em;margin:0 0 4px}
+section>p{color:#666;font-size:13.5px;margin:0 0 18px;max-width:920px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}
+figure{margin:0;width:320px}
+figure.wide{width:686px}
+figcaption{font-size:12.5px;color:#555;line-height:1.5;margin-top:14px}
+figcaption b{color:#151515;font-weight:500;display:block;font-size:13.5px;margin-bottom:2px}
+.phone{width:320px;height:686px;border-radius:20px;background:var(--page);color:var(--text-1);position:relative;overflow:hidden;box-shadow:0 0 0 4px #0B0B0C,0 0 0 5.5px #4A4A4E,0 0 0 6.5px #26262A,0 22px 50px rgba(0,0,0,.25);font-size:14px;display:flex;flex-direction:column}
+.phone::before{content:"";position:absolute;z-index:10;left:50%;top:9px;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#050505;box-shadow:0 0 0 1.5px #1c1c1f}
+.phone.land::before{left:9px;top:50%;margin:-5.5px 0 0 0}
+.phone.land{width:686px;height:320px;border-radius:20px}
+.sb{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:2px 18px 0;font-size:12px;font-weight:500}
+.land .sb{height:22px;padding:0 24px 0 32px;font-size:11px}
+.gest{position:absolute;z-index:9;bottom:6px;left:50%;transform:translateX(-50%);width:108px;height:4px;border-radius:4px;background:var(--text-1);opacity:.3}
+.body{flex:1;min-height:0;overflow:hidden;padding:0 16px 84px;display:flex;flex-direction:column}
+.land .body{padding:0 80px 16px 26px}
+.land .top{padding-right:80px;padding-left:26px}
+.pagelbl{font-size:10px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:var(--text-3);padding:16px 0 12px}
+.eb{font-size:10px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:var(--text-3);padding:22px 0 12px}
+/* GlassCard: 6 px wash ring + 1 px border; inner card, no border, 1 px top highlight */
+.bz{padding:6px;border-radius:var(--r-card);background:var(--wash);border:1px solid var(--border);flex:none}
+.bz>.in{border-radius:var(--r-in);background:var(--card);box-shadow:inset 0 1px 0 var(--hl);overflow:hidden;position:relative;padding:2px 14px}
+.gap{height:12px;flex:none}
+.row{display:flex;align-items:center;gap:14px;padding:14px 0}
+.row+.row,.row+.sl,.sw+.row,.fld+.fld,.row+.day,.day+.day,.range+.range{border-top:1px solid var(--divider)}
+/* Icons stand on their own: no tile behind them */
+.well{width:22px;height:22px;display:grid;place-items:center;flex:none;color:var(--text-1)}
+.well svg{width:20px;height:20px;fill:currentColor}
+.tx{flex:1;min-width:0}
+.rt{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs{font-size:11.5px;color:var(--text-2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.chev{width:20px;height:20px;fill:var(--text-2);flex:none}
+/* Square switch, concentric: track r10, 3 px inset, knob r7 */
+.sq{width:50px;height:30px;border-radius:var(--r-sm);background:var(--muted);position:relative;flex:none}
+.sq i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:var(--r-xs);background:var(--text-2)}
+.sq.on{background:var(--solid)}
+.sq.on i{left:23px;background:var(--on-solid)}
+.sq.sm{width:38px;height:22px}
+.sq.sm i{top:2px;left:2px;width:18px;height:18px}
+.sq.sm.on i{left:18px}
+.tag{font-size:11.5px;padding:6px 11px;border-radius:999px;background:var(--muted);color:var(--text-2);flex:none}
+.cb{width:40px;height:40px;border-radius:50%;background:var(--wash);border:1px solid var(--border);display:grid;place-items:center;flex:none;color:var(--text-1)}
+.cb svg{width:18px;height:18px;fill:currentColor}
+.cb.sm{width:32px;height:32px}.cb.sm svg{width:15px;height:15px}
+.top{display:flex;align-items:center;padding:8px 16px 0;gap:8px;flex:none}
+.top .ttl{flex:1;text-align:center;font-size:15px;font-weight:600}
+.htitle{text-align:center;font-size:24px;font-weight:500;letter-spacing:-.025em;padding:14px 0 14px;font-variant-numeric:tabular-nums;flex:none}
+.cta{height:56px;border-radius:999px;background:var(--solid);color:var(--on-solid);display:flex;align-items:center;padding:0 6px 0 21px;font-weight:600;font-size:14.5px;flex:none}
+.cta .g{flex:1}
+.cta .k{width:44px;height:44px;border-radius:50%;background:var(--hi);color:var(--on-hi);display:grid;place-items:center}
+.cta .k svg{width:20px;height:20px;fill:currentColor}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:none}
+.tile>.in{padding:14px;height:104px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .r1{display:flex;justify-content:space-between;align-items:flex-start}
+.tile.hi>.in{background:var(--hi);color:var(--on-hi);box-shadow:none}
+.tile.hi .well{color:var(--on-hi)}
+.tile.hi .rs{color:rgb(0 0 0 / .6)}
+.tile.hi .sq.on{background:#18181B}.tile.hi .sq.on i{background:#FAFAFA}
+/* Home hero grows to fill the screen: no scroll, no empty space */
+.hero{flex:1;min-height:0;display:flex}
+.hero>.in{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.hsp{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;width:220px}
+.hsp .m{text-align:center;font-size:12px;color:var(--text-2)}
+.hsp .m b{display:block;font-size:15px;font-weight:600;color:var(--text-1);font-variant-numeric:tabular-nums}
+.hsp .cb{width:36px;height:36px}
+/* Discrete Tabs as the bar: no bar background, just the pills */
+.nav{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:16px;display:flex;gap:4px;padding:5px;border-radius:999px;background:var(--navbg);border:1px solid var(--border);box-shadow:var(--navshadow)}
+.nav span{height:46px;min-width:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--text-2);font-size:13.5px;font-weight:600}
+.nav span svg{width:21px;height:21px;fill:currentColor}
+.nav span.on{background:var(--solid);color:var(--on-solid);padding:0 18px 0 14px}
+.land .nav{top:50%;bottom:auto;left:auto;right:10px;transform:translateY(-50%);flex-direction:column}
+.land .nav span.on{padding:0;width:46px}
+.land .nav span.on i{display:none}
+.nav i{font-style:normal}
+.seg{display:flex;padding:3px;border-radius:var(--r-sm);background:var(--muted);flex:none}
+.seg span{height:28px;padding:0 12px;border-radius:var(--r-xs);display:grid;place-items:center;font-size:12.5px;color:var(--text-2)}
+.seg span.on{background:var(--card);color:var(--text-1);font-weight:600;box-shadow:0 1px 3px rgb(0 0 0 / .12)}
+.seg span svg{width:16px;height:16px;fill:currentColor}
+.val{font-size:22px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.val small{font-size:12px;color:var(--text-2);letter-spacing:0;margin-left:3px}
+.day{display:flex;align-items:center;gap:10px;padding:11px 0}
+.day .d{width:30px;font-size:13px;font-weight:600}
+.day .bar{flex:1;height:8px;border-radius:99px;background:var(--muted);position:relative}
+.day .bar i{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--solid)}
+.day.today .bar i{background:var(--hi)}
+.day .t{width:74px;text-align:right;font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.day.off .d,.day.off .t{color:var(--text-3)}
+.note{text-align:center;font-size:11.5px;color:var(--text-3);padding:10px 0 0}
+.week{display:flex;justify-content:space-between;padding:4px 0 0}
+.week span{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--muted);color:var(--text-2)}
+.week span.on{background:var(--solid);color:var(--on-solid)}
+.week span.sel{background:var(--hi);color:var(--on-hi)}
+.range{display:flex;align-items:center;gap:8px;padding:10px 0}
+.tb{flex:1;background:var(--tilebg);border:1px solid var(--border);border-radius:var(--r-mid);padding:8px 12px}
+.tb small{display:block;font-size:11px;color:var(--text-2)}
+.tb b{font-size:19px;font-weight:400;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;padding-top:12px;flex:none}
+.btns .pill{flex:1;justify-content:center;padding:0 10px}
+.pill{white-space:nowrap;height:42px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--muted);color:var(--text-1)}
+.pill.solid{background:var(--solid);color:var(--on-solid)}
+.pill svg{width:16px;height:16px;fill:currentColor}
+.bz>.in.preview{height:150px;background:#141414;color:#F4F4F3;padding:14px;box-shadow:none}
+.preview .t{font-size:19px;font-weight:300;letter-spacing:-.02em}
+.preview .m{font-size:12px;opacity:.65;margin-top:4px}
+.preview .n{position:absolute;right:16px;bottom:10px;font-size:40px;font-weight:300;letter-spacing:-.05em}
+.preview .pb{position:absolute;left:16px;bottom:20px;width:110px;height:4px;border-radius:4px;background:rgb(255 255 255 / .12)}
+.preview .pb i{display:block;height:100%;width:40%;border-radius:4px;background:var(--hi)}
+.sw{display:flex;justify-content:space-between;padding:14px 0 14px 4px}
+.sw i{width:33px;height:33px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .1);display:grid;place-items:center;color:var(--text-1)}
+.sw i.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text-1)}
+.sw i svg{width:16px;height:16px;fill:currentColor}
+.sl{display:flex;align-items:center;gap:12px;padding:13px 0}
+.sl .tr{flex:1;height:4px;border-radius:4px;background:var(--muted);position:relative}
+.sl .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--solid)}
+.sl .tr b{position:absolute;top:-8px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:0 1px 4px rgb(0 0 0 / .25),inset 0 0 0 5px var(--solid)}
+.sl .v{font-size:12px;color:var(--text-2);width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.fld{padding:11px 0}
+.fld small{font-size:11.5px;color:var(--text-2);display:block;margin-bottom:3px}
+.fld .v1{font-size:14.5px;white-space:nowrap;overflow:hidden}
+.fld .v2{font-size:13.5px;line-height:1.5}
+.fld.focus small{color:var(--text-1);font-weight:600}
+.caret{display:inline-block;width:1.5px;height:17px;background:var(--text-1);vertical-align:-3px;margin-left:1px}
+.snd .ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);flex:none}
+.snd .ck.on{background:var(--solid);border-color:var(--solid);display:grid;place-items:center}
+.snd .ck.on svg{width:14px;height:14px;fill:var(--on-solid)}
+.kb{position:absolute;z-index:7;left:0;right:0;bottom:0;height:262px;background:#D5D7DD;padding:8px 4px 26px;display:flex;flex-direction:column;gap:9px}
+.dark .kb{background:#1C1C1E}
+.kb .kr{display:flex;gap:5px;justify-content:center}
+.kb .kr span{width:27px;height:40px;border-radius:6px;background:#fff;box-shadow:0 1px 0 rgb(0 0 0 / .25);font-size:16px;display:grid;place-items:center;color:#111}
+.kb .kr span.w{width:180px}.kb .kr span.m{width:44px;background:#ABB0BA}
+.kb .sug{height:30px;display:flex;justify-content:space-around;align-items:center;font-size:14px;color:#333}
+.scrim{position:absolute;z-index:7;inset:0;background:var(--scrim)}
+.sheet{position:absolute;z-index:8;left:0;right:0;bottom:0;background:var(--page);border-radius:var(--r-card) var(--r-card) 0 0;padding:8px 16px 16px}
+.handle{width:36px;height:4px;border-radius:4px;background:var(--text-3);margin:4px auto 14px}
+.sheet .h{font-size:19px;font-weight:600;letter-spacing:-.02em;padding:0 0 2px}
+.sheet .p{font-size:12.5px;color:var(--text-2);padding:0 0 12px}
+.bloom{position:relative;height:250px}
+.bloom .petal{position:absolute;width:44px;height:44px;border-radius:50%;box-shadow:0 2px 8px rgb(0 0 0 / .18)}
+.bloom .core{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;box-shadow:0 0 0 4px var(--page),0 0 0 6px var(--text-1)}
+.hexp{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 5px;border-radius:999px;background:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.hexp i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .12)}
+.wrapL{display:flex;gap:12px;align-items:stretch}
+.ann{font-size:12px;color:#8a5a00;background:#FFF4D6;border-radius:8px;padding:6px 10px;margin-top:10px;line-height:1.45}
+.rule{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end;padding:6px 0 0}
+.rule div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#555}
+.gallery-sec{padding:28px 48px 10px}
+.gallery-sec h2{font-weight:500;font-size:22px;letter-spacing:-.02em;margin:0 0 10px}
+.gallery-sec>p{color:#666;font-size:13.5px;margin:0 0 12px;max-width:920px;line-height:1.5}
+.vlabel{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#888;margin:0 0 10px}
+.dark .stage{background:radial-gradient(120% 90% at 50% 55%,#1A1426 0%,#0B0A10 70%)!important}
+.mascot{display:block;object-fit:contain}
+.ob-h{font-size:27px;font-weight:600;letter-spacing:-.03em;line-height:1.12;padding:20px 0 8px}
+.ob-p{font-size:13.5px;color:var(--text-2);line-height:1.5;padding:0 0 16px}
+.steps{display:flex;gap:5px;padding:0 0 14px}
+.steps i{height:4px;flex:1;border-radius:4px;background:var(--border)}
+.steps i.on{background:var(--solid)}
+.quiet{text-align:center;font-size:13.5px;color:var(--text-2);padding-top:12px;font-weight:500}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tb.opt{height:66px;display:flex;flex-direction:column;justify-content:space-between;padding:10px 14px}
+.tb.opt b{font-size:21px;font-weight:300}
+.tb.opt b.sm{font-size:16px;font-weight:500;letter-spacing:-.01em}
+.wheel{text-align:center;padding:2px 0 12px}
+.wheel .gh{font-size:34px;font-weight:300;color:var(--text-3);opacity:.5;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums}
+.wheel .cur{font-size:64px;font-weight:300;letter-spacing:-.05em;line-height:1.05;font-variant-numeric:tabular-nums}
+.wall{position:absolute;inset:0;padding:40px 16px;display:flex;flex-direction:column;gap:10px;background:var(--page)}
+.wall div{height:58px;border-radius:14px;background:var(--muted);opacity:.7;flex:none}
+.land .wall{padding:30px 80px}
+.strip{position:absolute;z-index:3;left:16px;right:16px;top:40px;background:#141414;color:#F4F4F3;padding:12px;border-radius:30px;box-shadow:0 12px 34px rgba(0,0,0,.3)}
+.strip .r1{display:flex;align-items:center;gap:12px;padding:2px 4px 0 2px}
+.strip .eye{width:44px;height:44px;border-radius:50%;background:var(--hi);color:var(--on-hi);display:grid;place-items:center;flex:none}
+.strip .eye svg{width:22px;height:22px;fill:currentColor}
+.strip .t{font-size:15px;font-weight:600}
+.strip .s{font-size:12px;opacity:.6;margin-top:2px}
+.strip .r2{display:flex;gap:8px;margin-top:12px}
+.strip .r2 span{flex:1;height:42px;border-radius:999px;display:grid;place-items:center;font-size:13.5px;background:rgb(255 255 255 / .09)}
+.strip .r2 span.go{background:#F4F4F3;color:#111;font-weight:600}
+.strip .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgb(255 255 255 / .08)}
+.strip .prog i{position:absolute;left:0;top:0;bottom:0;width:34%;background:var(--hi)}
+.land .strip{left:50%;right:auto;width:520px;margin-left:-260px;top:28px;display:flex;align-items:center;gap:10px;padding:10px}
+.land .strip .r1{flex:1;padding:0;min-width:0}
+.land .strip .r2{margin:0}
+.land .strip .r2 span{flex:none;padding:0 14px}
+.brk{position:absolute;inset:0;z-index:2;background:#141414;color:#F4F4F3;display:flex;flex-direction:column;align-items:center;padding:56px 16px 16px}
+.brk .k{font-size:13px;opacity:.6}
+.brk .title{font-size:28px;font-weight:300;letter-spacing:-.03em;margin-top:6px;text-align:center}
+.brk .msg{font-size:14.5px;line-height:1.55;opacity:.72;text-align:center;margin-top:12px}
+.brk .grow{flex:1}
+.swipe{width:100%;height:60px;border-radius:999px;background:rgb(255 255 255 / .1);display:flex;align-items:center;padding:6px;gap:10px;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .14)}
+.swipe .knob{width:48px;height:48px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center}
+.swipe .knob svg{width:20px;height:20px;fill:currentColor}
+.swipe .t{flex:1;text-align:center;font-size:14px;opacity:.75}
+.land .brk{flex-direction:row;padding:16px 16px 16px 26px;gap:24px}
+.land .brk .side{flex:1;display:flex;flex-direction:column;align-items:center;height:100%}
+.cardmode{position:absolute;z-index:3;left:16px;right:16px;top:50%;transform:translateY(-50%);background:#141414;color:#F4F4F3;padding:20px;border-radius:30px;box-shadow:0 18px 44px rgba(0,0,0,.36)}
+.land .cardmode{left:50%;right:auto;width:440px;margin-left:-220px}
+.cardmode .rw{display:flex;justify-content:space-between;align-items:center}
+.cardmode .t{font-size:19px;font-weight:400;letter-spacing:-.02em}
+.cardmode .num{font-size:38px;font-weight:300;letter-spacing:-.045em}
+.cardmode .m{font-size:13px;opacity:.7;line-height:1.5;margin:6px 0 14px}
+.cardmode .pb{height:4px;border-radius:4px;background:rgb(255 255 255 / .1)}
+.cardmode .pb i{display:block;height:100%;width:38%;border-radius:4px;background:var(--hi)}
+.cardmode .end{margin-top:14px;height:42px;border-radius:999px;background:rgb(255 255 255 / .09);display:grid;place-items:center;font-size:13.5px}
+.icon-wall{width:420px;height:240px;border-radius:24px;background:linear-gradient(160deg,#cfd8e3,#9aa7b8);display:flex;align-items:center;justify-content:center;gap:40px}
+.appicon{width:112px;height:112px;border-radius:26px;position:relative}
+.land .nav{transform:none;bottom:auto}
+.dark .cardmode,.dark .strip{border:1px solid rgb(255 255 255 / .12)}
+.vgrid{display:flex!important;flex-wrap:nowrap!important;align-items:flex-start;gap:34px}.vgrid .lcol{display:flex;flex-direction:column;gap:22px}
+.land .sw{justify-content:flex-start;gap:14px}
+</style><style>
+/* v6 additions: night scene (Astro), disclosure island, dynamic notifications, save tray, rhythm sim */
+.sb{position:relative;z-index:2}
+.astro{position:absolute;inset:0;z-index:0;background:radial-gradient(90% 60% at 50% 40%,#0E1424 0%,#04060C 70%);overflow:hidden;color:#F4F6FC}
+.astro .stars{position:absolute;left:0;top:0;width:1px;height:1px;border-radius:50%}
+.astro .wm{position:absolute;left:0;right:0;text-align:center;font-weight:600;letter-spacing:-.05em}
+.astro .hint{position:absolute;left:0;right:0;text-align:center;font-size:13px;color:rgb(226 232 246 / .78)}
+.astro .hint svg{display:block;margin:0 auto 4px;width:20px;height:20px;fill:currentColor;transform:rotate(-90deg)}
+.dome{position:absolute;border-radius:50%;background:radial-gradient(circle at 50% 22%,rgb(169 194 160 / .30),rgb(30 40 60 / .55) 45%,rgb(6 9 18 / .92) 75%);box-shadow:inset 0 2px 0 rgb(255 255 255 / .45),inset 0 0 0 1px rgb(255 255 255 / .12),inset 0 30px 60px rgb(169 194 160 / .18),0 -24px 90px rgb(169 194 160 / .16)}
+.dome::after{content:"";position:absolute;left:18%;right:18%;top:5%;height:9%;border-radius:50%;background:linear-gradient(rgb(255 255 255 / .35),transparent);filter:blur(2px)}
+.orb{position:absolute;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,rgb(169 194 160 / .35),rgb(20 28 44 / .5) 70%);box-shadow:inset 0 2px 0 rgb(255 255 255 / .6),inset 0 -6px 14px rgb(169 194 160 / .35),inset 0 0 0 1px rgb(255 255 255 / .2),0 0 50px rgb(169 194 160 / .35)}
+.stk{position:absolute;background:#FFFFFF;border-radius:12px;display:grid;place-items:center;box-shadow:0 0 0 2.5px #fff,0 8px 18px rgb(0 0 0 / .45);color:#18181B}
+.stk svg{fill:currentColor}
+.stk.tx{border-radius:999px;padding:0 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.acopy{position:absolute;text-align:center}
+.acopy .h1{font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.08}
+.acopy s{color:rgb(226 232 246 / .45);text-decoration-thickness:2px}
+.acopy .ph{font-size:15px;color:rgb(226 232 246 / .78);margin-top:8px}
+.apill{position:absolute;height:54px;border-radius:999px;background:#F4F6FC;color:#0A0C14;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+.isl{display:flex;align-items:center;gap:14px;padding:13px 12px;border-radius:21.5px;background:var(--muted)}
+.rev{padding:0 12px 0 13.5px}
+.tray{position:absolute;z-index:6;left:16px;right:16px;bottom:84px;display:flex;gap:8px}
+.tray .cta{flex:1}
+.tray .pill{height:56px;padding:0 22px;font-size:14.5px;background:var(--muted)}
+.land .tray{left:26px;right:80px;bottom:16px}
+.tb.err{border-color:#E5484D;background:rgb(229 72 77 / .08)}
+.tb.err b{color:#E5484D}
+.light{--dncard:#FFFFFF;--dnline:rgb(0 0 0 / 0)}.dark{--dncard:#18181B;--dnline:rgb(255 255 255 / .08)}
+.dn{position:absolute;z-index:8;left:12px;right:12px;top:36px;background:var(--dncard);border-radius:28px;padding:12px 14px 12px 12px;box-shadow:0 10px 14px rgb(16 19 28 / .20),0 0 0 1px var(--dnline);color:var(--text-1)}
+.land .dn{left:50%;right:auto;width:396px;margin-left:-198px;top:24px}
+.dnr{display:flex;align-items:center;gap:12px}
+.dnr .av{width:46px;height:46px;border-radius:50%;background:var(--muted);display:grid;place-items:center;flex:none;overflow:hidden}
+.dnr .av svg{width:22px;height:22px;fill:currentColor}
+.dnr .dt{font-size:16px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dnr .dm{font-size:13px;font-weight:500;color:var(--text-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dnr .sym{width:26px;height:26px;flex:none}
+.dnb{display:flex;gap:8px;margin-top:12px}
+.dnb span{flex:1;height:42px;border-radius:999px;display:grid;place-items:center;font-size:13.5px;font-weight:600;background:var(--muted)}
+.dnb span.go{background:var(--solid);color:var(--on-solid)}
+.dnp{height:3px;border-radius:3px;background:var(--muted);margin:12px 6px 0;overflow:hidden}
+.dnp i{display:block;height:100%;background:var(--hi)}
+.goo{position:absolute;z-index:8;left:50%;top:0;transform:translateX(-50%);filter:drop-shadow(0 8px 10px rgb(16 19 28 / .22))}
+.goo path,.goo circle{fill:var(--dncard)}
+.simc .seg{display:flex}.simc .seg span{flex:1;padding:0 4px;white-space:nowrap;font-size:11.5px}
+.simr{white-space:nowrap;overflow:hidden;display:flex;align-items:baseline;gap:8px;padding:6px 2px 10px}
+.simr b{font-size:26px;font-weight:300;letter-spacing:-.04em}
+.simr span{font-size:12px;color:var(--text-2)}
+.chg{columns:2;column-gap:40px;max-width:1100px;font-size:13.5px;color:#444;line-height:1.5;margin:10px 0 0;padding-left:18px}
+.chg li{break-inside:avoid;margin-bottom:4px}
+/* v6.1: premium stepper (thin), swipe cue, rotating line, rhythm chart */
+.pst{display:flex;align-items:center;gap:10px;flex:none;padding:2px 0 12px}
+.pst .tr{position:relative;height:8px;flex:none}
+.pst .tr i{position:absolute;top:2px;width:4px;height:4px;border-radius:50%;background:var(--border)}
+.pst .tr b{position:absolute;left:0;top:0;height:8px;border-radius:4px;background:var(--solid)}
+.pst .tr u{position:absolute;top:2px;width:4px;height:4px;border-radius:50%;background:var(--on-solid);z-index:1}
+.pst span{font-size:11.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.cue{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:rgb(226 232 246 / .8)}
+.cue .ch{position:relative;width:22px;height:30px}
+.cue .ch svg{position:absolute;left:1px;width:20px;height:20px;fill:#F4F6FC;transform:rotate(-90deg);opacity:0;animation:cue 1.8s cubic-bezier(.23,1,.32,1) infinite}
+.cue .ch svg:nth-child(2){animation-delay:.3s}.cue .ch svg:nth-child(3){animation-delay:.6s}
+@keyframes cue{0%{top:18px;opacity:0}25%{opacity:.9}100%{top:-6px;opacity:0}}
+.dome{animation:lift 2.6s ease-in-out infinite}
+@keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.rot{position:relative;height:22px;margin-top:8px}
+.rot span{position:absolute;left:0;right:0;font-size:15px;color:rgb(226 232 246 / .78);opacity:0;animation:rot 10s infinite}
+.rot span:nth-child(2){animation-delay:2.5s}.rot span:nth-child(3){animation-delay:5s}.rot span:nth-child(4){animation-delay:7.5s}
+@keyframes rot{0%{opacity:0;transform:translateY(8px);filter:blur(4px)}5%{opacity:1;transform:none;filter:none}22%{opacity:1;transform:none;filter:none}27%{opacity:0;transform:translateY(-8px);filter:blur(4px)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cue .ch svg,.dome,.rot span{animation:none}.cue .ch svg:first-child,.rot span:first-child{opacity:1;top:4px}}
+.tapv{border-bottom:1.5px dashed var(--border);padding-bottom:1px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;color:var(--text-2);padding:8px 2px 0}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2.5px;margin-right:5px;vertical-align:-0.5px;box-shadow:inset 0 0 0 1px var(--border)}
+.simr{justify-content:space-between}
+.simr .n{display:flex;align-items:baseline;gap:6px}
+.simr .n small{font-size:12px;color:var(--text-2)}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 11h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zm10 0h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zM4 21h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1zm10 0h6a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37-1.34-1.34a.996.996 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 0 0 0-1.41z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7A6.995 6.995 0 0 1 7.58 6.58L6.17 5.17A8.932 8.932 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></symbol>
+  <symbol id="i-snooze" viewBox="0 0 24 24"><path d="M7.88 3.39 6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7zm-3-9h3.63L9 15.2V17h6v-2h-3.63L15 10.8V9H9v2z"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-bell2" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm0 19a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2v4H3zm4-4h2v12H7zm4-4h2v16h-2zm4 6h2v6h-2zm4-2h2v10h-2z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.69 6.34 8.35a8 8 0 1 0 11.31 0L12 2.69z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2.4 7.2H22l-6.2 4.5 2.4 7.3-6.2-4.5L5.8 21l2.4-7.3L2 9.2h7.6z"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z"/></symbol>
+<symbol id="i-play2" viewBox="0 0 24 24"><path d="M5 3.6c0-.8.9-1.3 1.6-.9l14 8.4c.7.4.7 1.4 0 1.8l-14 8.4c-.7.4-1.6-.1-1.6-.9z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"/></symbol>
+</defs></svg>
+<header class="doc">
+<h1>Blink v6 · redesign draft</h1>
+<p><b>What changed since v5.</b> Everything below is v5 with the work since applied, plus three new pieces taken from <code>skimboard/carryover-flutter</code>.</p>
+<ul class="chg">
+<li><b>New first screen: Astro welcome</b> (<code>liquid_glass</code>, GPL-3.0, fits Blink's GPL-3.0-or-later). The glass dome rests at the bottom; one drag up lifts it into a lens over the mascot while stickers plume out. Its shaders, sphere springs and plume physics are reused; the wordmark, stickers, copy and colours are Blink's own, as the package NOTICE requires. Shown once, until onboarding is done.</li>
+<li><b>New onboarding step: Your break rhythm.</b> Before permissions, the user sets Break every, Break lasts and the rest length, and a one-hour sample (Quick checks, Mixed day, Long scroll) shows where breaks land with those choices. Onboarding only: it is not shown again.</li>
+<li><b>Toasts become dynamic notifications</b> (<code>dynamic_notifications</code>, MIT, Expo). One card pulled out of the top edge like liquid (drop, expand, reveal), auto-dismissed, swipe up to close; one at a time, a new one queues. Replaces the stacked toasts.</li>
+<li><b>Break reminder</b> (popup type) uses the same card: mascot, time left, Start / Snooze / Skip, a sage progress line. The Notification type stays Android's own notification, which apps cannot restyle.</li>
+<li><b>Screen-time counting.</b> Locked time never counts; away for the rest length (2 min) restarts the count. Settings › Smart breaks becomes Settings › Screen time.</li>
+<li><b>Settings:</b> Warn before breaks is a disclosure switch that reveals Snooze and Skip. <b>Home:</b> the main pill turns into the permission fix when one is missing. <b>Defaults:</b> 20 min / 20 s, Nudge at 70%, black break background.</li>
+<li><b>Schedule:</b> a Save / Discard tray appears only with unsaved changes; overlapping ranges are refused; separate hour and minute wheels. Every Save is the same pill as Start break now.</li>
+<li><b>Look › Sound:</b> switch, volume, silent mode and pause media on top; six sounds below (None, Nudge, Pop, Chime, Blip, Gong); the playing sound shows pause.</li>
+</ul>
+<p>Built on the Vaultscapes Profile implementation (<code>GlassCard</code>, <code>SectionLabel</code>, <code>_SettingsListTile</code>, <code>_SquareSwitch</code>): a 6 px wash ring with a 1 px zinc border around each card, the card itself borderless with a 1 px top highlight, radii concentric (30 outside, 24 inside); plain 20 px icons (no tile behind them); 14 px semibold titles over 11.5 px grey lines; dividers at half the border colour inside the card. Colours are shadcn Zinc. Blink keeps Urbanist, the arc and Sage (arc, progress, the main action's knob).</p><p><b>Mascot</b>: onboarding Welcome and Ready, Home while breaks are disabled (asleep), a one-time blink at the start of a break, and the app icon. It is cut out cleanly with solid eyes, so it sits straight on the light card, and on a night stage in dark. <b>Sounds</b>: None, Nudge (default, 70%), Pop, Chime, Blip, Gong.</p><p><b>One shape rule.</b> Every rounded rectangle is a squircle (continuous G2 corner, as on iOS; Flutter <code>RoundedSuperellipseBorder</code>) from one concentric scale: card 30 → inner 24 → content boxes 14 → switches and segments 10 → their knobs 7. Anything round stays a circle or a stadium pill. Nothing else.</p><div class="rule" id="rule"></div>
+<p>The tab bar is Discrete Tabs in a capsule that hugs the tabs (as the app has it now), 16 px above the bottom edge in portrait, standing at the right edge in landscape with its top in line with the first card. Home always fits the screen. Every title and sub-line fits one line, and every screen keeps one left and one right edge: cards, buttons and rows all line up at 16 px from the sides. (Corners are drawn as true squircle paths in every browser. Frames are a Galaxy S23 Ultra: 1440 × 3088, drawn at 320 × 686 design px.)</p>
+</header>
+<div id="gallery"></div>
+<script>
+const I=(n,s='')=>`<svg style="${s}"><use href="#i-${n}"/></svg>`;
+const sq=(on,sm)=>`<span class="sq ${sm?'sm':''} ${on?'on':''}"><i></i></span>`;
+const chev=`<svg class="chev"><use href="#i-chev"/></svg>`;
+const row=(ic,t,s,tr)=>`<div class="row">${ic?`<span class="well">${I(ic)}</span>`:''}<div class="tx"><div class="rt">${t}</div>${s?`<div class="rs">${s}</div>`:''}</div>${tr??chev}</div>`;
+const bz=(inner,cls='',st='')=>`<div class="bz ${cls}"><div class="in" style="${st}">${inner}</div></div>`;
+const TABS=[['grid','Home'],['cal','Schedule'],['brush','Look'],['settings','Settings']];
+const nav=on=>`<div class="nav">${TABS.map(([ic,l],i)=>i===on?`<span class="on">${I(ic)}<i>${l}</i></span>`:`<span>${I(ic)}</span>`).join('')}</div>`;
+const sb=dark=>`<div class="sb" style="${dark?'color:#F4F4F3':''}"><span>9:41</span><span>●●● 86%</span></div>`;
+const M='assets/';
+const mascot=(kind,size)=>`<img class="mascot" src="${M}${kind==='anim'?'mascot.webp':kind==='asleep'?'mascot-asleep.png':'mascot-awake.png'}" style="width:${size}px;height:${size}px" alt="">`;
+function arc(frac,num,cap,w=176,mode='hi'){const P=(r,d)=>{const a=(d-90)*Math.PI/180;return[150+r*Math.cos(a),150+r*Math.sin(a)]};const n=55,lit=mode==='rest'?0:Math.round(frac*n);const litCol=mode==='muted'?'var(--arcmuted,var(--text-3))':'var(--hi)';let t='';for(let i=0;i<n;i++){const d=-135+270*i/(n-1),on=i<lit;const[x0,y0]=P(on?96:100,d),[x1,y1]=P(114,d);t+=`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${on?litCol:'var(--tick)'}" stroke-width="${on?3.4:2.2}" stroke-linecap="round"/>`}if(lit){const[kx,ky]=P(126,-135+270*(lit-1)/(n-1));t+=`<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="7" fill="${litCol}"/>`}return `<svg viewBox="0 18 300 272" style="width:${w}px;height:${w*160/176}px;display:block;margin:0 auto">${t}${num?`<text x="150" y="160" text-anchor="middle" fill="currentColor" style="font:300 56px var(--font);letter-spacing:-2.5px">${num}</text>`:''}<text x="150" y="190" text-anchor="middle" fill="currentColor" opacity=".6" style="font:400 15px var(--font)">${cap}</text></svg>`}
+const hsp=(m='Every',v='20 min',btns=true)=>`<div class="hsp">${btns?`<span class="cb">${I('minus')}</span>`:'<span></span>'}<span class="m">${m}<b>${v}</b></span>${btns?`<span class="cb">${I('add')}</span>`:'<span></span>'}</div>`;
+const hdr=(paused)=>`<div class="top"><span class="cb">${I(paused?'play':'pause')}</span><span class="ttl">Blink</span><span class="cb">${I('vol')}</span></div>`;
+const cta=(label,icon,quiet)=>`<div class="cta" style="${quiet?'background:var(--muted);color:var(--text-1)':''}"><span class="g">${label}</span><span class="k">${I(icon)}</span></div>`;
+const tiles=(on=true)=>`<div class="tiles">${bz(`<div class="r1"><span class="well">${I('power')}</span>${sq(on,1)}</div><div><div class="rt">Breaks</div><div class="rs">${on?'Every 20 min':'Off for 39 min'}</div></div>`,'tile'+(on?' hi':''))}${bz(`<div class="r1"><span class="well">${I('clock')}</span>${sq(true,1)}</div><div><div class="rt">Working hours</div><div class="rs">Today 09:00–18:00</div></div>`,'tile')}</div>`;
+
+/* ---------- Screens: each returns {html, nav, scrim?} for (land) ---------- */
+const S={};
+const homeBody=(land,{title,hero,heroCls='',heroSt='',action,on=true})=>land
+ ?`<div class="body" style="padding-top:8px;flex-direction:row;gap:12px"><div class="bz hero" style="flex:0 0 250px"><div class="in ${heroCls}" style="${heroSt}">${hero(150)}</div></div><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0"><div class="htitle" style="text-align:left;padding:4px 0 0">${title}</div>${action}${tiles(on)}</div></div>`
+ :`<div class="body"><div class="htitle">${title}</div><div class="bz hero"><div class="in ${heroCls}" style="${heroSt}">${hero(196)}</div></div><div class="gap"></div>${action}<div class="gap"></div>${tiles(on)}</div>`;
+S.home=land=>({nav:0,html:hdr()+homeBody(land,{title:'Next break at 14:32',hero:w=>arc(13.2/20,'13:12','until your break',w)+hsp(),action:cta('Start break now','play')})});
+S.homeOff=land=>({nav:0,html:hdr(true)+homeBody(land,{title:'Disabled for 39 min',on:false,heroCls:'stage',heroSt:'',hero:w=>`<div style="position:relative;width:${w}px;height:${w*160/176}px;--arcmuted:var(--text-3)">${arc(.65,'','until breaks resume',w,'muted')}<div style="position:absolute;left:50%;top:42%;transform:translate(-50%,-50%)">${mascot('asleep',w*.5)}</div></div>`+hsp('Resumes at','15:20',false),action:cta('Enable','power')})});
+S.disable=land=>{const opts=[['30','minutes'],['1','hour'],['2','hours'],['4','hours'],['Rest of day','until midnight',1],['Indefinitely','until you enable',1]].map(([v,u,sm])=>`<div class="tb opt"><b class="${sm?'sm':''}">${v}</b><small>${u}</small></div>`).join('');return{nav:0,scrim:true,html:S.home(land).html+`<div class="scrim"></div><div class="sheet" style="${land?'left:50%;right:auto;width:440px;margin-left:-220px':''}"><div class="handle"></div><div class="h">Disable breaks</div><div class="p">Blink turns them back on when the time is up.</div><div class="opts" style="${land?'grid-template-columns:1fr 1fr 1fr':''}">${opts}</div></div>`}};
+const days=[['Mon','09:00–18:00',37.5,37.5],['Tue','09:00–18:00',37.5,37.5],['Wed','2 ranges',37.5,42.4,'today'],['Thu','09:00–18:00',37.5,37.5],['Fri','09:00–17:00',37.5,33],['Sat','Off'],['Sun','Off']];
+const dayRows=days.map(([d,t,l,w,cls])=>`<div class="day ${cls||''} ${l===undefined?'off':''}"><span class="d">${d}</span><span class="bar">${l!==undefined?`<i style="left:${l}%;width:${w}%"></i>`:''}</span><span class="t">${t}</span>${chev}</div>`).join('');
+const vrow=(t,v,u)=>`<div class="row"><div class="tx"><div class="rs" style="margin:0 0 1px">${t}</div><div class="val">${v}<small>${u}</small></div></div><span class="cb sm">${I('minus')}</span><span class="cb sm">${I('add')}</span></div>`;
+S.schedule=()=>({nav:1,html:tabTop('Schedule')+`<div class="body"><div class="gap"></div>${bz(`<div class="row"><div class="tx"><div class="rt">Type</div></div><div class="seg"><span class="on">Popup</span><span>Notification</span></div></div>${vrow('Break every','28','min')}${vrow('Break lasts','2','min')}`)}<div class="eb">Working hours</div>${bz(row('clock','Work hours only','Pause breaks outside',sq(true))+dayRows)}<div class="note">Tap a day to change its hours</div></div>`});
+const tabTop=t=>`<div class="top"><span style="width:40px"></span><span class="ttl">${t}</span><span style="width:40px"></span></div>`;
+const back=t=>`<div class="top"><span class="cb">${I('back')}</span><span class="ttl">${t}</span><span style="width:40px"></span></div>`;
+const rng=(f,u)=>`<div class="range"><div class="tb"><small>From</small><b>${f}</b></div><div class="tb"><small>Until</small><b>${u}</b></div><span class="cb sm">${I('x')}</span></div>`;
+S.day=()=>({nav:1,html:back('Wednesday')+`<div class="body"><div style="height:12px"></div><div class="week">${['M','T','W','T','F','S','S'].map((d,i)=>`<span class="${i===2?'sel':i<5?'on':''}">${d}</span>`).join('')}</div><div class="gap" style="height:14px"></div>${bz(row('','Breaks on Wednesday','2 ranges',sq(true))+rng('09:00','18:00')+rng('19:00','21:00'))}<div class="btns"><span class="pill solid">${I('add')}Add range</span><span class="pill">${I('copy')}Copy to days</span></div></div>`});
+S.wheel=land=>({nav:1,scrim:true,html:S.day().html+`<div class="scrim"></div><div class="sheet" style="${land?'left:50%;right:auto;width:440px;margin-left:-220px;padding-bottom:14px':''}"><div class="handle" style="${land?'margin-bottom:6px':''}"></div><div class="h" style="text-align:center">From</div><div class="wheel" style="${land?'padding:0 0 6px':''}"><div class="gh" style="${land?'font-size:26px':''}">08:55</div><div class="cur" style="${land?'font-size:50px':''}">09:00</div><div class="gh" style="${land?'font-size:26px':''}">09:05</div></div><div class="cta" style="justify-content:center;padding:0">Save</div></div>`});
+const preview=`<div class="bz"><div class="in preview"><div class="t">Time for a break.</div><div class="m">Rest your eyes. Stretch your legs.</div><div class="pb"><i></i></div><div class="n">01:14</div></div></div>`;
+const colours=bz(`<div class="sw">${['#141414','#16A085','#2B3A55','#5B4636','#E9E7E2'].map((c,i)=>`<i class="${i===0?'sel':''}" style="background:${c}"></i>`).join('')}<i style="background:var(--muted)">${I('add')}</i></div><div class="row" style="border-top:1px solid var(--divider)"><div class="tx"><div class="rt">Backdrop</div><div class="rs">Dim the screen behind</div></div>${sq(true)}</div><div class="sl"><span class="rs" style="margin:0;width:52px">Opacity</span><div class="tr"><i style="width:62%"></i><b style="left:calc(62% - 10px)"></b></div><span class="v">70%</span></div>`);
+const words=bz(`<div class="fld"><small>Title</small><div class="v1">Time for a break.</div></div><div class="fld"><small>Message</small><div class="v2">Rest your eyes. Stretch your legs.</div></div>`);
+S.look=()=>({nav:2,html:tabTop('Look')+`<div class="body"><div class="gap"></div>${preview}<div class="eb">Colours</div>${colours}<div class="eb">Words</div>${words}</div>`});
+const SOUNDS=['None','Blip','Gong','Chime','Pop','Nudge','Sparkle','Ripple','Swell','Cascade','Breeze','Drift'];
+S.sound=()=>({nav:2,html:tabTop('Look')+`<div class="body"><div class="eb" style="padding-top:12px">Sound</div>${bz(SOUNDS.map(n=>`<div class="row snd" style="padding:11px 0">${n==='None'?`<span class="well">${I('mute','width:18px;height:18px')}</span>`:`<span class="well">${I('play2','width:17px;height:17px')}</span>`}<div class="tx"><div class="rt">${n}</div></div><span class="ck ${n==='Blip'?'on':''}">${n==='Blip'?I('check'):''}</span></div>`).join(''))}</div>`});
+S.soundMore=()=>({nav:2,html:tabTop('Look')+`<div class="body"><div class="eb" style="padding-top:12px">Sound</div>${bz(SOUNDS.slice(9).map(n=>`<div class="row snd" style="padding:11px 0"><span class="well">${I('play2','width:17px;height:17px')}</span><div class="tx"><div class="rt">${n}</div></div><span class="ck"></span></div>`).join('')+`<div class="sl">${I('mute','width:18px;height:18px;fill:var(--text-2)')}<div class="tr"><i style="width:80%"></i><b style="left:calc(80% - 10px)"></b></div>${I('vol','width:18px;height:18px;fill:var(--text-2)')}</div>`)}<div class="gap"></div>${bz(row('bell','Play in silent mode','Off: follows your ringer',sq(false))+row('pause','Pause media','Music and video stop',sq(true)))}</div>`});
+S.typing=land=>({nav:null,html:(land?'':tabTop('Look'))+`<div class="body" style="padding-bottom:0"><div class="eb" style="padding-top:${land?4:12}px">Words</div>${bz(`<div class="fld focus"><small>Title</small><div class="v1" style="direction:rtl;text-align:left"><span style="direction:ltr;unicode-bidi:embed">Time for a short break, look away<span class="caret"></span></span></div></div>${land?'':`<div class="fld"><small>Message</small><div class="v2">Rest your eyes. Stretch your legs.</div></div>`}`)}</div><div class="kb" style="${land?'height:200px;padding-bottom:10px;gap:6px':''}">${land?'':`<div class="sug"><span>away</span><span>at</span><span>from</span></div>`}${['qwertyuiop','asdfghjkl','zxcvbnm'].map(r=>`<div class="kr">${r.split('').map(k=>`<span style="${land?'width:52px;height:34px':''}">${k}</span>`).join('')}</div>`).join('')}<div class="kr"><span class="m">?123</span><span class="w" style="${land?'width:300px;height:34px':''}"></span><span class="m">↵</span></div></div>`});
+const petals=['#E25C5C','#E2885C','#E2C35C','#9FD25C','#5CC98A','#5CC9C2','#5C9FE2','#5C6BE2','#8E5CE2','#C25CE2','#E25CA8','#8A8A8A'];
+const bloom=(R=92,cx=144,cy=125,h=250)=>`<div class="bloom" style="height:${h}px">${petals.map((c,i)=>{const a=i/12*2*Math.PI-Math.PI/2;return `<span class="petal" style="background:${c};left:${cx-22+Math.cos(a)*R}px;top:${cy-22+Math.sin(a)*R}px"></span>`}).join('')}<span class="core" style="background:#2B3A55;left:${cx}px;top:${cy}px;margin:-35px 0 0 -35px"></span></div>`;
+S.colours=land=>({nav:null,scrim:true,html:S.look().html+`<div class="scrim"></div><div class="sheet" style="${land?'left:50%;right:auto;width:520px;margin-left:-260px;padding-bottom:12px':''}"><div class="handle" style="${land?'margin-bottom:4px':''}"></div>${land?`<div style="display:flex;gap:10px;align-items:center"><div style="flex:0 0 210px">${bloom(70,105,100,200)}</div><div style="flex:1"><div class="h">Custom colours</div><div class="p">Tap a petal, drag for lighter or darker.</div><div style="display:flex;flex-direction:column;gap:8px;padding-bottom:14px"><span class="hexp"><i style="background:#2B3A55"></i>Back · #2B3A55</span><span class="hexp"><i style="background:#F4F4F3"></i>Text · #F4F4F3</span></div><div class="cta" style="justify-content:center;padding:0">Done</div></div></div>`:`<div class="h">Custom colours</div><div class="p">Tap a petal, drag for lighter or darker.</div>${bloom()}<div style="display:flex;gap:8px;justify-content:center;padding:4px 0 14px"><span class="hexp"><i style="background:#2B3A55"></i>Back · #2B3A55</span><span class="hexp"><i style="background:#F4F4F3"></i>Text · #F4F4F3</span></div><div class="cta" style="justify-content:center;padding:0">Done</div>`}</div>`});
+const hl=`<span style="display:flex;gap:8px">${[['#D4F06B'],['#A9C2A0',1],['#D9B98A'],['#6FDCC2']].map(([c,s])=>`<i style="width:22px;height:22px;border-radius:50%;background:${c};${s?'box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text-1)':''}"></i>`).join('')}</span>`;
+const themeSeg=`<div class="seg"><span>${I('sun')}</span><span class="on">${I('dev')}</span><span>${I('moon')}</span></div>`;
+S.settings=()=>({nav:3,html:tabTop('Settings')+`<div class="body"><div class="gap"></div>${bz(row('snooze','Snooze','3 min · no limit',sq(true))+row('skip','Skip','Without rescheduling',sq(false))+row('bolt','No reminder','Breaks start at once',sq(false))+row('eye','End breaks early','Slide to end',sq(true))+row('moon','Smart breaks','After 5 min away'))}<div class="eb">Appearance</div>${bz(row('brush','Highlight','Sage',hl)+row('sun','Theme','Device',themeSeg))}</div>`});
+S.settings2=()=>({nav:3,html:tabTop('Settings')+`<div class="body"><div class="eb" style="padding-top:12px">Phone</div>${bz(row('power','Start at boot','',sq(true))+row('phone','Status text','Time to next break')+row('layers','Permissions','',`<span class="tag">1 needed</span>`))}<div class="gap"></div>${bz(row('info','About Blink','Version, licences, logs')+row('power','Quit','Stop until you open it'))}</div>`});
+S.perms=()=>({nav:3,html:back('Permissions')+`<div class="body"><div style="height:12px"></div>${bz(row('bell','Notifications','Status and reminders',`<span class="tag" style="background:var(--hi);color:var(--on-hi)">Allowed</span>`)+row('layers','Appear on top','For popup breaks',`<span class="pill solid" style="height:32px;padding:0 12px">Allow</span>`)+row('battery','Battery','Unrestricted',`<span class="tag" style="background:var(--hi);color:var(--on-hi)">Allowed</span>`)+row('clock','Exact alarms','Breaks on the minute',`<span class="tag" style="background:var(--hi);color:var(--on-hi)">Allowed</span>`))}<div class="note">Extreme Battery Saver: add Blink to Essential apps</div></div>`});
+const obBody=(land,{hero,title,body,step,action,quiet})=>{const steps=`<div class="steps">${[0,1,2].map(i=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>`;const right=`<div class="ob-h">${title}</div><div class="ob-p">${body}</div>`;return land?`<div class="body" style="flex-direction:row;gap:16px;padding-top:6px;padding-right:26px"><div class="bz hero stage-wrap" style="flex:0 0 300px">${hero}</div><div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-width:0">${right.replace('padding:20px','padding:6px')}${steps}${cta(action,'arrow')}${quiet?`<div class="quiet" style="padding-top:8px">${quiet}</div>`:''}</div></div>`:`<div class="body" style="padding-bottom:16px;padding-top:8px"><div class="bz hero">${hero}</div>${right}${steps}${cta(action,'arrow')}${quiet?`<div class="quiet">${quiet}</div>`:''}</div>`};
+const stageIn=inner=>`<div class="in stage" style="display:flex;align-items:center;justify-content:center;flex-direction:column">${inner}</div>`;
+S.welcome=land=>({nav:null,html:obBody(land,{hero:stageIn(mascot('anim',land?140:170)+`<div class="rs" style="margin-top:6px">blink</div>`),title:'Meet Blink',body:'Blink reminds you to rest your eyes and stretch, then gets out of the way.',step:0,action:'Get started'})});
+S.obPerm=land=>({nav:null,html:obBody(land,{hero:`<div class="in" style="display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:6px 14px">${row('bell','Notifications','Allowed',`<span class="tag" style="background:var(--hi);color:var(--on-hi)">✓</span>`)+row('layers','Appear on top','For popup breaks',`<span class="cb sm" style="background:var(--solid);color:var(--on-solid);border:none">${I('arrow')}</span>`)+row('battery','Unrestricted battery','Lets Blink restart',`<span class="cb sm" style="background:var(--solid);color:var(--on-solid);border:none">${I('arrow')}</span>`)}</div>`,title:'A few permissions',body:'Each keeps breaks on time. Change them later in Settings.',step:1,action:'Continue',quiet:'Not now'})});
+S.ready=land=>({nav:null,html:obBody(land,{hero:stageIn(mascot('anim',land?140:170)),title:'You are set',body:'Your first break is in 28 minutes. Blink blinks back when it is time.',step:2,action:'Start using Blink'})});
+const wall=`<div class="wall"><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>`;
+S.strip=land=>({nav:null,html:wall+`<div class="strip"><div class="r1"><span class="eye mas">${mascot('awake',44)}</span><div style="flex:1;min-width:0"><div class="t">Break starting in 42s…</div><div class="s">28m since last break</div></div></div><div class="r2"><span class="go">Start</span><span>Snooze</span><span>Skip</span></div><div class="prog"><i></i></div></div>`});
+const ring=(size,inner)=>{let t='';for(let i=0;i<60;i++){const a=(-90+6*i)*Math.PI/180,on=i>=24;t+=`<line x1="${140+112*Math.cos(a)}" y1="${140+112*Math.sin(a)}" x2="${140+128*Math.cos(a)}" y2="${140+128*Math.sin(a)}" stroke="${on?'var(--hi)':'rgb(244 244 243 / .16)'}" stroke-width="${on?3:2}" stroke-linecap="round"/>`}return `<div style="position:relative;width:${size}px;height:${size}px;flex:none"><svg viewBox="0 0 280 280" style="width:100%;height:100%">${t}</svg><div style="position:absolute;inset:0;display:grid;place-items:center">${inner}</div></div>`};
+const disc=s=>`<div style="width:${s}px;height:${s}px;border-radius:50%;background:var(--hi);color:#0E0E0E;display:grid;place-items:center;font:300 ${s*.27}px var(--font);letter-spacing:-.04em">01:14</div>`;
+S.breakStart=land=>({nav:null,html:land?`<div class="brk bl">${ring(288,`<div style="display:flex;flex-direction:column;align-items:center">${mascot('anim',132)}<div style="font:300 32px var(--font);letter-spacing:-.04em;margin-top:-10px;font-variant-numeric:tabular-nums">02:00</div></div>`)}<div class="rt2"><div><div class="k">Close your eyes</div><div class="title">Time for a break.</div><div class="msg">Rest your eyes. Stretch your legs.</div></div><div class="meta"><div class="pb"><i style="width:0%"></i></div><div class="ln"><span>2 min break</span><span>Ends at 14:36</span></div></div><div class="swipe"><span class="knob">${I('arrow')}</span><span class="t">Slide to cancel break</span></div></div></div>`:`<div class="brk"><div class="k">Close your eyes</div><div class="title">Time for a break.</div><div style="margin-top:22px">${ring(250,`<div style="display:flex;flex-direction:column;align-items:center">${mascot('anim',120)}<div style="font:300 30px var(--font);letter-spacing:-.04em;margin-top:-10px;font-variant-numeric:tabular-nums">02:00</div></div>`)}</div><div class="msg">Rest your eyes. Stretch your legs.</div><div class="grow"></div><div class="swipe"><span class="knob">${I('arrow')}</span><span class="t">Slide to cancel break</span></div></div>`});
+S.breakRun=land=>({nav:null,html:land?`<div class="brk bl">${ring(288,disc(176))}<div class="rt2"><div><div class="k">Breathe in</div><div class="title">Time for a break.</div><div class="msg">Rest your eyes. Stretch your legs.</div></div><div class="meta"><div class="pb"><i style="width:38%"></i></div><div class="ln"><span>01:14 left</span><span>Ends at 14:36</span></div></div><div class="swipe"><span class="knob">${I('arrow')}</span><span class="t">Slide to end break</span></div></div></div>`:`<div class="brk"><div class="k">Breathe in</div><div class="title">Time for a break.</div><div style="margin-top:22px">${ring(250,disc(154))}</div><div class="msg">Rest your eyes. Stretch your legs.</div><div class="grow"></div><div class="swipe"><span class="knob">${I('arrow')}</span><span class="t">Slide to end break</span></div></div>`});
+S.cardmode=()=>({nav:null,html:wall+`<div class="cardmode"><div class="rw"><span class="t">Time for a break.</span><span class="num">01:14</span></div><div class="m">Rest your eyes. Stretch your legs.</div><div class="pb"><i></i></div><div class="end">Cancel break</div></div>`});
+
+
+/* ---------- v6: screens changed since v5 ---------- */
+const NIGHT=['breakStart','breakRun','welcome','welcomeOpen'];
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+const starField=(w,h)=>{let a=[];for(let i=0;i<140;i++){const o=(.25+rnd()*.75).toFixed(2);a.push(`${(rnd()*w).toFixed(0)}px ${(rnd()*h).toFixed(0)}px 0 ${rnd()<.12?'1px':'0'} rgb(226 232 246 / ${o})`)}return `<i class="stars" style="box-shadow:${a.join(',')}"></i>`};
+/* Welcome, gate: the dome rests at the bottom edge; one drag up lifts it into the lens */
+S.welcome=land=>{const W=land?686:320,H=land?320:686,r=Math.min(245*W/402,.6*H);return {nav:null,html:`<div class="astro">${starField(W,H)}<div class="wm" style="top:${land?54:150}px;font-size:${land?46:54}px">blink</div><div class="hint" style="top:${land?112:218}px;font-size:13.5px">Breaks for your eyes, on your screen time</div><div class="dome" style="width:${2*r}px;height:${2*r}px;left:${W/2-r}px;top:${H-r*.62}px"></div><div style="position:absolute;left:${W/2-46}px;top:${H-r*.62+14}px">${mascot('asleep',92)}</div><div class="hint" style="top:${H-r*.62-52}px">${I('back')}Swipe up to begin</div></div>`}};
+/* Welcome, open: the lens holds the mascot, Blink's own stickers plume out of it */
+const STK=[['eye',-96,-118,-12,40,'#5C9F6E'],['moon',70,-132,10,38,'#6E7BD9'],['clock',118,-48,-8,40,'#D9883D'],['drop',-128,-30,14,34,'#4C9BE0'],['t:20 s',-70,-178,-6],['sun',10,-188,6,36,'#E0A92E'],['t:look away',84,-196,8],['bell',-120,56,-10,34,'#C2577D'],['t:stretch',100,48,10],['spark',-40,-150,18,30,'#8E5CE2'],['snooze',138,-110,-16,32,'#16A085'],['m',-6,-236,-4,44]];
+const sticker=([k,dx,dy,rot,sz,col],cx,cy,sc)=>{const x=cx+dx*sc,y=cy+dy*sc;if(k.startsWith('t:'))return `<span class="stk tx" style="left:${x}px;top:${y}px;height:${26*sc}px;font-size:${11.5*sc}px;transform:translate(-50%,-50%) rotate(${rot}deg)">${k.slice(2)}</span>`;if(k==='m')return `<span class="stk" style="left:${x}px;top:${y}px;width:${sz*sc}px;height:${sz*sc}px;border-radius:50%;overflow:hidden;transform:translate(-50%,-50%) rotate(${rot}deg)">${mascot('awake',sz*sc)}</span>`;return `<span class="stk" style="left:${x}px;top:${y}px;width:${sz*sc}px;height:${sz*sc}px;color:${col};transform:translate(-50%,-50%) rotate(${rot}deg)">${I(k,`width:${sz*sc*.55}px;height:${sz*sc*.55}px`)}</span>`};
+S.welcomeOpen=land=>{const W=land?686:320,H=land?320:686,cx=land?210:160,cy=land?185:.469*H,sc=land?.62:1,R=land?44:56;
+ const copy=`<div class="h1">Give your eyes<br><s>a squint</s> a break</div><div class="ph">every 20 minutes on screen</div>`;
+ return {nav:null,html:`<div class="astro">${starField(W,H)}${STK.map(s=>sticker(s,cx,cy,sc)).join('')}<div class="orb" style="left:${cx-R}px;top:${cy-R}px;width:${2*R}px;height:${2*R}px">${mascot('awake',R*1.7)}</div>${land?`<div class="acopy" style="left:390px;right:40px;top:82px;text-align:left">${copy}</div><div class="apill" style="left:390px;right:40px;top:226px">Let’s go</div>`:`<div class="acopy" style="left:20px;right:20px;top:${H-238}px">${copy}</div><div class="apill" style="left:20px;right:20px;bottom:30px">Let’s go</div>`}</div>`}};
+/* Rhythm: the 1-hour sample, run through the user's choices (onboarding only) */
+const SAMPLE={checks:[['u',3],['o',1.8],['u',4],['o',1.5],['u',3],['o',1.8],['u',2],['o',1.6],['u',4],['o',1.8],['u',3],['o',1.5],['u',3],['o',1.8],['u',4],['o',1.6],['u',3],['o',1.8],['u',4],['o',1.5],['u',3],['o',1.8],['u',3.5]],mixed:[['u',13],['o',1.5],['u',5],['o',1.8],['u',4],['o',10],['u',17],['o',1],['u',6.7]],binge:[['u',48],['o',12]]};
+function simRun(seg,iv,R){let t=0,c=0,use=0;const pts=[[0,0]],br=[],bl=[];for(const [k,len] of seg){bl.push([k,t,len]);if(k==='o'){t+=len;pts.push([t,c]);if(R>0&&len>=R){c=0;pts.push([t,0])}}else{const e=t+len;while(t<e-1e-9){t+=1/30;c+=1/30;use+=1/30;if(c>=iv){pts.push([t,iv]);br.push(t);c=0}pts.push([t,c])}}}return {pts,br,bl,total:t,use}}
+function simSvg(r,iv,W,H){const T=20,B=16,x=m=>(W*m/r.total).toFixed(1),y=v=>(T+(H-T-B)*(1-v/iv)).toFixed(1);let s=`<svg width="${W}" height="${H}" style="display:block">`;for(const [k,a,len] of r.bl)s+=`<rect x="${x(a)}" y="0" width="${Math.max(1,x(a+len)-x(a)-1.5)}" height="10" rx="3" fill="${k==='u'?'var(--solid)':'var(--muted)'}"/>`;s+=`<line x1="0" x2="${W}" y1="${y(iv)}" y2="${y(iv)}" stroke="var(--border)" stroke-dasharray="3 3"/><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>`;s+=`<path d="${r.pts.map((p,i)=>(i?'L':'M')+x(p[0])+' '+y(p[1])).join('')}" fill="none" stroke="var(--hi)" stroke-width="2.5" stroke-linejoin="round"/>`;for(const a of r.br)s+=`<line x1="${x(a)}" x2="${x(a)}" y1="12" y2="${y(iv)}" stroke="var(--hi)" stroke-width="1.5"/><circle cx="${x(a)}" cy="${y(iv)}" r="6" fill="var(--hi)" stroke="var(--card)" stroke-width="2"/>`;s+=`<text x="0" y="${H-2}" font-size="10" fill="var(--text-3)">0</text><text x="${W/2}" y="${H-2}" font-size="10" text-anchor="middle" fill="var(--text-3)">30</text><text x="${W}" y="${H-2}" font-size="10" text-anchor="end" fill="var(--text-3)">60 min</text></svg>`;return s}
+const rhythm=key=>land=>{const iv=20,R=2,r=simRun(SAMPLE[key],iv,R),n=r.br.length;const names=[['checks','Quick checks'],['mixed','Mixed day'],['binge','Long scroll']];
+ const why={checks:'Locks under 2 min only pause the count',mixed:'The 10-min coffee counted as a rest',binge:'No pause: a break every 20 min'}[key];
+ const card=bz(`<div class="simc" style="padding:10px 0 0"><div class="seg">${names.map(([k,l])=>`<span class="${k===key?'on':''}">${l}</span>`).join('')}</div><div style="padding:12px 0 0">${simSvg(r,iv,land?272:246,land?112:100)}</div><div class="simr"><b>${n} break${n===1?'':'s'}</b><span>in this hour · ${Math.round(r.use)} min of use</span></div><div class="rs" style="margin:-6px 2px 10px">${why}</div></div>`);
+ const ctl=bz(vrow('Break every','20','min')+vrow('Break lasts','20','sec')+vrow('Away this long counts as a rest','2','min'));
+ const steps=`<div class="steps">${[0,1,2].map(i=>`<i class="${i<=0?'on':''}"></i>`).join('')}</div>`;
+ return {nav:null,html:land?`<div class="body" style="flex-direction:row;gap:16px;padding-top:4px;padding-right:26px"><div style="flex:0 0 300px">${card}</div><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0"><div class="ob-h" style="padding:0;font-size:21px">Your break rhythm</div>${ctl.replace(/class="row"/g,'class="row" style="padding:5px 0"')}${cta('Continue','arrow')}</div></div>`:`<div class="body" style="padding-bottom:16px;padding-top:10px">${steps}<div class="ob-h" style="padding:2px 0 4px;font-size:25px">Your break rhythm</div><div class="ob-p" style="padding-bottom:12px">Blink counts only while you use your phone. Try a sample hour.</div>${card}<div class="gap"></div>${ctl.replace(/class="row"/g,'class="row" style="padding:6px 0"')}<div style="flex:1"></div>${cta('Continue','arrow')}</div>`}};
+S.rhythm=rhythm('checks');S.rhythmMixed=rhythm('mixed');S.rhythmLong=rhythm('binge');
+S.ready=land=>({nav:null,html:obBody(land,{hero:stageIn(mascot('anim',land?140:170)),title:'You are set',body:'Your first break comes after 20 minutes on your phone. Locked time never counts.',step:2,action:'Start using Blink'})});
+/* Home: the main pill doubles as the permission fix */
+S.homeFix=land=>({nav:0,html:hdr()+homeBody(land,{title:'Next break at 14:32',hero:w=>arc(13.2/20,'13:12','until your break',w)+hsp(),action:cta('Allow Appear on top','arrow')})});
+/* Schedule */
+S.schedule=()=>({nav:1,html:tabTop('Schedule')+`<div class="body"><div class="gap"></div>${bz(`<div class="row"><div class="tx"><div class="rt">Type</div></div><div class="seg"><span class="on">Popup</span><span>Notification</span></div></div>${vrow('Break every','20','min')}${vrow('Break lasts','20','sec')}`)}<div class="eb">Working hours</div>${bz(row('clock','Work hours only','Pause breaks outside',sq(true))+dayRows)}<div class="note">Tap a day to change its hours</div></div>`});
+const dayPage=(r2,extra='')=>back('Wednesday')+`<div class="body"><div style="height:12px"></div><div class="week">${['M','T','W','T','F','S','S'].map((d,i)=>`<span class="${i===2?'sel':i<5?'on':''}">${d}</span>`).join('')}</div><div class="gap" style="height:14px"></div>${bz(row('','Breaks on Wednesday','2 ranges · not saved',sq(true))+rng('09:00','18:00')+r2)}<div class="btns"><span class="pill solid">${I('add')}Add range</span><span class="pill" style="opacity:.4">${I('copy')}Copy to days</span></div></div><div class="tray"><span class="pill">Discard</span>${cta('Save','check')}</div>`+extra;
+const rngErr=(f,u)=>`<div class="range"><div class="tb err"><small>From</small><b>${f}</b></div><div class="tb"><small>Until</small><b>${u}</b></div><span class="cb sm">${I('x')}</span></div>`;
+S.day=()=>({nav:1,html:dayPage(rng('18:05','19:05'))});
+S.wheel=land=>({nav:1,scrim:true,html:S.day().html+`<div class="scrim"></div><div class="sheet" style="${land?'left:50%;right:auto;width:440px;margin-left:-220px;padding-bottom:14px':''}"><div class="handle" style="${land?'margin-bottom:6px':''}"></div><div class="h" style="text-align:center">From</div><div class="wheel" style="display:flex;justify-content:center;align-items:center;gap:6px;${land?'padding:0 0 6px':''}">${[['08','09','10'],[':'],['59','00','01']].map(c=>c.length===1?`<div class="cur" style="${land?'font-size:50px':''};opacity:.5">:</div>`:`<div style="width:${land?84:96}px"><div class="gh" style="${land?'font-size:26px':''}">${c[0]}</div><div class="cur" style="${land?'font-size:50px':''}">${c[1]}</div><div class="gh" style="${land?'font-size:26px':''}">${c[2]}</div></div>`).join('')}</div>${cta('Save','check')}</div>`});
+/* Dynamic notifications: Blink's toasts and the break reminder */
+const dn=({av,t,tc,m,sym,extra=''})=>`<div class="dn"><div class="dnr"><span class="av">${av}</span><div class="tx"><div class="dt" style="${tc?`color:${tc}`:''}">${t}</div><div class="dm">${m}</div></div>${sym||''}</div>${extra}</div>`;
+const symI=(n,c)=>`<svg class="sym" style="fill:${c}"><use href="#i-${n}"/></svg>`;
+S.toastSaved=()=>({nav:1,html:S.day().html.replace('not saved','saved').replace(/<div class="tray">.*?<\/div><\/div>$/,'')+dn({av:mascot('awake',46),t:'Hours saved',m:'Wednesday now has 2 ranges',sym:symI('check','var(--hi)')})});
+S.toastWarn=()=>({nav:1,html:dayPage(rngErr('17:30','19:05'))+dn({av:I('info'),t:'Ranges overlap',tc:'#E5484D',m:'18:00 runs into 17:30. Not saved.',sym:symI('x','#E5484D')})});
+S.dnDrop=land=>({nav:null,html:wall+`<svg class="goo" width="140" height="${land?78:96}" viewBox="0 0 140 96"><path d="M0 0H140C112 0 96 10 88 34C84 46 82 52 82 58H58C58 52 56 46 52 34C44 10 28 0 0 0Z"/><circle cx="70" cy="68" r="27"/></svg>`});
+/* Look › Sound: switch, volume, silent mode and pause media on top; the six sounds below */
+const SOUNDS6=['None','Nudge','Pop','Chime','Blip','Gong'];
+S.sound=()=>({nav:2,html:tabTop('Look')+`<div class="body"><div class="eb" style="padding-top:12px">Sound</div>${bz(row('vol','Break sound','At the start and end',sq(true)).replace('padding:14px 0','')+`<div class="sl">${I('mute','width:18px;height:18px;fill:var(--text-2)')}<div class="tr"><i style="width:70%"></i><b style="left:calc(70% - 10px)"></b></div><span class="v">70%</span></div>`+row('bell','Play in silent mode','Off: follows your ringer',sq(false))+row('pause','Pause media','Calls are never interrupted',sq(true)))}<div class="gap"></div>${bz(SOUNDS6.map(n=>`<div class="row snd" style="padding:10px 0"><span class="well">${n==='None'?I('mute','width:18px;height:18px'):I(n==='Nudge'?'pause':'play2','width:17px;height:17px')}</span><div class="tx"><div class="rt">${n}</div>${n==='Nudge'?'<div class="rs">Playing</div>':''}</div><span class="ck ${n==='Nudge'?'on':''}">${n==='Nudge'?I('check'):''}</span></div>`).join(''))}</div>`});
+S.toastMedia=()=>({nav:2,html:S.sound().html+dn({av:I('pause'),t:'Breaks pause media',m:'Calls are never interrupted',sym:symI('check','var(--hi)')})});
+/* Settings: Warn before breaks discloses Snooze and Skip; Smart breaks becomes Screen time */
+const isl=(ic,t,s,on)=>`<div class="isl"><span class="well">${I(ic)}</span><div class="tx"><div class="rt">${t}</div><div class="rs">${s}</div></div>${sq(on)}</div>`;
+S.settings=()=>({nav:3,html:tabTop('Settings')+`<div class="body"><div class="gap"></div>${bz(isl('bell','Warn before breaks','Snooze or skip it first',true)+`<div class="rev">${row('snooze','Snooze','3 min · no limit',sq(true))+row('skip','Skip','Without rescheduling',sq(false))}</div>`,'','padding:2.5px')}<div class="gap"></div>${bz(row('eye','End breaks early','Slide to end',sq(true))+row('phone','Screen time','Rest after 2 min'))}<div class="eb">Appearance</div>${bz(row('brush','Highlight','Sage',hl)+row('sun','Theme','Device',themeSeg))}</div>`});
+S.screenTime=()=>({nav:3,html:back('Screen time')+`<div class="body"><div class="ob-p" style="padding:16px 4px 12px">Blink counts only while your phone is unlocked and in use. Locked time never counts, and a long enough rest starts the count again.</div>${bz(vrow('Away this long counts as a rest','2','min')+`<div class="row"><div class="tx"><div class="rt">Never reset</div><div class="rs">Only pause while away</div></div>${sq(false)}</div>`+row('bell','Notify on rest','“Rested: count restarted”',sq(false)))}<div class="note" style="line-height:1.5;padding:12px 8px 0">Calls are never interrupted: a break waits for the call to end. After you unlock, a break that is due waits 30 s.</div></div>`});
+S.reminder=land=>({nav:null,html:wall+dn({av:mascot('awake',46),t:'Break in 42 s',m:'20 min on screen since your last one',sym:'',extra:`<div class="dnb"><span class="go">Start</span><span>Snooze</span><span>Skip</span></div><div class="dnp"><i style="width:34%"></i></div>`})});
+
+/* v6.1 overrides */
+const pstep=(step,total=3,label)=>{const sp=18,w=(total-1)*sp+8;let dots='',lit='';for(let i=0;i<total;i++){dots+=`<i style="left:${2+i*sp}px"></i>`;if(i<=step)lit+=`<u style="left:${2+i*sp}px"></u>`}return `<div class="pst" role="progressbar" aria-valuenow="${step+1}" aria-valuemax="${total}"><span class="tr" style="width:${w}px">${dots}<b style="width:${step*sp+8}px"></b>${lit}</span><span>Step ${step+1} of ${total}${label?` · ${label}`:''}</span></div>`};
+const OBL=['Rhythm','Permissions','Ready'];
+const obBody2=(land,{hero,title,body,step,action,quiet})=>{const right=`<div class="ob-h" style="padding:${land?0:16}px 0 8px">${title}</div><div class="ob-p">${body}</div>`;const act=`${cta(action,'arrow')}${quiet?`<div class="quiet" style="padding-top:${land?8:12}px">${quiet}</div>`:''}`;return land?`<div class="body" style="flex-direction:row;gap:16px;padding-top:6px;padding-right:26px"><div class="bz hero stage-wrap" style="flex:0 0 300px">${hero}</div><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0">${pstep(step,3,OBL[step])}<div>${right}${act}</div></div></div>`:`<div class="body" style="padding-bottom:16px;padding-top:10px">${pstep(step,3,OBL[step])}<div class="bz hero">${hero}</div>${right}${act}</div>`};
+S.obPerm=land=>({nav:null,html:obBody2(land,{hero:`<div class="in" style="display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:6px 14px">${row('bell','Notifications','Allowed',`<span class="tag" style="background:var(--hi);color:var(--on-hi)">✓</span>`)+row('layers','Appear on top','For popup breaks',`<span class="cb sm" style="background:var(--solid);color:var(--on-solid);border:none">${I('arrow')}</span>`)+row('battery','Unrestricted battery','Lets Blink restart',`<span class="cb sm" style="background:var(--solid);color:var(--on-solid);border:none">${I('arrow')}</span>`)}</div>`,title:'A few permissions',body:'Each keeps breaks on time. Change them later in Settings.',step:1,action:'Continue',quiet:'Not now'})});
+S.ready=land=>({nav:null,html:obBody2(land,{hero:stageIn(mascot('anim',land?140:170)),title:'You are set',body:'Your first break comes after 20 minutes on your phone. Locked time never counts.',step:2,action:'Start using Blink'})});
+const cue=top=>`<div class="cue" style="top:${top}px"><span class="ch">${I('chev')}${I('chev')}${I('chev')}</span>Swipe up to begin</div>`;
+S.welcome=land=>{const W=land?686:320,H=land?320:686,r=Math.min(245*W/402,.6*H);return {nav:null,html:`<div class="astro">${starField(W,H)}<div class="wm" style="top:${land?54:150}px;font-size:${land?46:54}px">blink</div><div class="hint" style="top:${land?112:218}px;font-size:13.5px">Breaks for your eyes, on your screen time</div><div class="dome" style="width:${2*r}px;height:${2*r}px;left:${W/2-r}px;top:${H-r*.62}px"></div><div style="position:absolute;left:${W/2-46}px;top:${H-r*.62+14}px">${mascot('asleep',92)}</div>${cue(H-r*.62-(land?64:74))}</div>`}};
+const PHR=['at a rhythm you choose','counting only your screen time','before your eyes feel tired','then out of your way'];
+const _wo=S.welcomeOpen;
+S.welcomeOpen=land=>({nav:null,html:_wo(land).html.replace(/<div class="ph">[^<]*<\/div>/g,`<div class="rot">${PHR.map(p=>`<span>${p}</span>`).join('')}</div>`)});
+/* Rhythm chart: use / short lock / rest lanes, threshold, numbered breaks, quarter ticks */
+function simSvg(r,iv,R,W,H){const T=26,B=18,x=m=>+(W*m/r.total).toFixed(1),y=v=>+(T+(H-T-B)*(1-v/iv)).toFixed(1);const narrow=W<240;let s=`<svg width="${W}" height="${H}" style="display:block;overflow:visible"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hi)" stop-opacity=".28"/><stop offset="1" stop-color="var(--hi)" stop-opacity="0"/></linearGradient></defs>`;
+ for(const [k,a,len] of r.bl){const rest=k==='o'&&R>0&&len>=R,w=Math.max(1,x(a+len)-x(a)-1.5);s+=`<rect x="${x(a)}" y="0" width="${w}" height="10" rx="3" fill="${k==='u'?'var(--solid)':rest?'var(--hi)':'var(--muted)'}"/>`;if(rest){s+=`<rect x="${x(a)}" y="12" width="${w}" height="${y(0)-12}" fill="var(--hi)" opacity=".10"/>`;if(w>30)s+=`<text x="${x(a)+w/2}" y="${y(0)-6}" font-size="10" text-anchor="middle" fill="var(--text-2)">rest</text>`}}
+ s+=`<line x1="0" x2="${W}" y1="${y(iv)}" y2="${y(iv)}" stroke="var(--border)" stroke-dasharray="3 3"/><text x="2" y="${y(iv)-4}" font-size="10" fill="var(--text-3)">${iv} min</text><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>`;
+ const d=r.pts.map((p,i)=>(i?'L':'M')+x(p[0])+' '+y(p[1])).join('');s+=`<path d="${d}L${W} ${y(0)}L0 ${y(0)}Z" fill="url(#ag)"/><path d="${d}" fill="none" stroke="var(--hi)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ r.br.forEach((a,i)=>{s+=`<line x1="${x(a)}" x2="${x(a)}" y1="12" y2="${y(iv)}" stroke="var(--hi)" stroke-width="1.5"/><circle cx="${x(a)}" cy="${y(iv)}" r="8" fill="var(--hi)" stroke="var(--card)" stroke-width="2"/><text x="${x(a)}" y="${y(iv)+3.5}" font-size="9.5" font-weight="700" text-anchor="middle" fill="var(--on-hi)">${i+1}</text>`});
+ [0,15,30,45,60].forEach(m=>{const X=x(m),a=m===0?'start':m===60?'end':'middle';s+=`<line x1="${X}" x2="${X}" y1="${y(0)}" y2="${y(0)+3}" stroke="var(--border)"/><text x="${X}" y="${H-2}" font-size="10" text-anchor="${a}" fill="var(--text-3)">${m===60&&!narrow?'60 min':m}</text>`});
+ return s+'</svg>'}
+const vrowT=(t,v,u)=>vrow(t,`<span class="tapv">${v}</span>`,u);
+const rhythmCard=(key,land,W,H)=>{const iv=20,R=2,r=simRun(SAMPLE[key],iv,R),n=r.br.length;const names=[['checks','Quick checks'],['mixed','Mixed day'],['binge','Long scroll']];const locks=r.bl.filter(b=>b[0]==='o'&&b[2]<R).length,rests=r.bl.filter(b=>b[0]==='o'&&b[2]>=R).length;
+ const why={checks:`${locks} short locks paused the count`,mixed:'The coffee away counted as a rest',binge:'No pause: one break each 20 min of use'}[key];
+ return bz(`<div class="simc" style="padding:10px 0 10px;${land?'height:100%;display:flex;flex-direction:column':''}"><div class="seg">${names.map(([k,l])=>`<span class="${k===key?'on':''}">${l}</span>`).join('')}</div><div class="simr" style="padding:12px 2px 6px"><span class="n"><b>${n} break${n===1?'':'s'}</b><small>this hour</small></span><span style="font-size:11.5px;color:var(--text-2)">${Math.round(r.use)} min of use</span></div><div style="${land?'flex:1;display:flex;align-items:flex-end':''}">${simSvg(r,iv,R,W,H)}</div><div class="lg"><span><i style="background:var(--solid)"></i>Use</span><span><i style="background:var(--muted)"></i>Short lock</span><span><i style="background:var(--hi)"></i>Rest</span></div><div class="rs" style="margin:6px 2px 0;white-space:normal">${why}</div></div>`,land?'rcard':'',land?'height:100%':'')};
+const rhythm2=key=>land=>{const ctl=bz(vrowT('Break every','20','min')+vrowT('Break lasts','20','sec')+vrowT('Away this long is a rest','2','min'));
+ return {nav:null,html:land?`<div class="body" style="flex-direction:row;gap:16px;padding-top:6px;padding-right:26px;align-items:stretch"><div style="flex:0 0 318px;display:flex">${rhythmCard(key,land,276,120).replace('class="bz rcard"','class="bz rcard" style="flex:1;display:flex"').replace('<div class="in" style="height:100%">','<div class="in" style="flex:1">')}</div><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0">${pstep(0,3,'Rhythm').replace('padding:2px 0 12px','')}<div class="ob-h" style="padding:0;font-size:20px">Your break rhythm</div>${ctl.replace(/class="row"/g,'class="row" style="padding:3px 0"')}${cta('Continue','arrow')}</div></div>`:`<div class="body" style="padding-bottom:16px;padding-top:10px">${pstep(0,3,'Rhythm')}<div class="ob-h" style="padding:0 0 4px;font-size:25px">Your break rhythm</div><div class="ob-p" style="padding-bottom:12px">Blink counts only while you use your phone.<br>Try a sample hour.</div>${rhythmCard(key,land,246,104)}<div class="gap"></div>${ctl.replace(/class="row"/g,'class="row" style="padding:5px 0"')}<div style="flex:1"></div>${cta('Continue','arrow')}</div>`}};
+S.rhythm=rhythm2('checks');S.rhythmMixed=rhythm2('mixed');S.rhythmLong=rhythm2('binge');
+S.rhythmSheet=land=>({nav:null,scrim:true,html:S.rhythm(land).html+`<div class="scrim"></div><div class="sheet" style="${land?'left:50%;right:auto;width:440px;margin-left:-220px;padding-bottom:14px':''}"><div class="handle" style="${land?'margin-bottom:6px':''}"></div><div class="h" style="text-align:center">Break every</div><div class="wheel" style="display:flex;justify-content:center;align-items:center;gap:10px;${land?'padding:0 0 6px':''}"><div style="width:96px"><div class="gh" style="${land?'font-size:26px':''}">19</div><div class="cur" style="${land?'font-size:50px':''}">20</div><div class="gh" style="${land?'font-size:26px':''}">21</div></div><div style="font-size:16px;color:var(--text-2)">min</div></div>${cta('Save','check')}</div>`});
+
+/* ---------- Gallery ---------- */
+const VARIANTS=[['light',false,'Light · portrait'],['dark',false,'Dark · portrait'],['light',true,'Light · landscape'],['dark',true,'Dark · landscape']];
+const GROUPS=[
+ ['Onboarding',[['welcome','Welcome, gate','First launch only. Night stage with Blink’s wordmark; the glass dome rests on the bottom edge with the mascot asleep inside and rises a few pixels, slowly, on a loop. Three chevrons climb out of it over and over toward the top: the direction to swipe (static under Reduce Motion).'],['welcomeOpen','Welcome, open','The drag lifts the dome into a lens: the mascot wakes inside it and Blink’s stickers plume out. The struck word swaps out; the last line rotates through: at a rhythm you choose · counting only your screen time · before your eyes feel tired · then out of your way.'],['rhythm','Your break rhythm · Quick checks','Thin stepper on top on every step, with its name. Choose Break every, Break lasts and the rest length; the sample hour redraws live. The strip shows use, short locks and rests (sage, labelled on the chart), the dashed line is the break point, breaks are numbered, ticks every 15 min. Quick checks: short locks only pause the count, so 1 break. In landscape the sample card runs the full height, its foot level with Continue.'],['rhythmMixed','Your break rhythm · Mixed day','A 10-min coffee counts as a rest and restarts the count: 2 breaks.'],['rhythmLong','Your break rhythm · Long scroll','48 minutes without putting the phone down: a break every 20 min.'],['rhythmSheet','Your break rhythm · typing a value','Every value opens the same bottom-sheet wheel as the rest of the app (dashed underline = tap to set); − and + still step it.'],['obPerm','Permissions','Each permission as a row with its state and one action.'],['ready','Ready','The mascot blinks again; the copy repeats the rule in one line.']]],
+ ['Home',[['home','Counting down','20 min by default. The arc card fills the height left.'],['homeFix','Permission missing','The main pill becomes the fix (Allow Appear on top, or Turn on notifications) and goes back to Start break now once granted.'],['homeOff','Breaks disabled','The mascot sleeps in the arc card; the arc counts down in grey until breaks resume.'],['disable','Disable sheet','Durations as squircle boxes; tapping one applies and closes.']]],
+ ['Schedule',[['schedule','Schedule','Type, interval (20 min) and length (20 s); every working day as a row.'],['day','A working day, unsaved','Edits are drafts: the Save / Discard tray appears; Back, switching day and Copy wait until it is saved or discarded. Add range picks a free hour.'],['wheel','Time wheel','Separate hour and minute wheels, any minute; the same Save pill.']]],
+ ['Notifications',[['dnDrop','Pulled from the top edge','The drop phase: a droplet stretches out of the top edge, then becomes the card (expand), then the content comes into focus (reveal).'],['toastSaved','Saved','Success: the mascot as the avatar, a sage check.'],['toastWarn','Refused','Overlapping ranges are never saved: the clashing time turns red, the card says which ranges.'],['toastMedia','Pause media turned on','Each switch with a consequence says it once.'],['reminder','Break reminder','The popup break warning in the same card, over any app: time left, Start / Snooze / Skip, progress along the foot. Snooze and Skip hide when Warn before breaks is off.']]],
+ ['Look',[['look','Look','Preview, colours (black by default), backdrop, words.'],['sound','Sound','Switch, volume, silent mode and pause media on top; six sounds below, Nudge playing.'],['typing','Typing a title','Keyboard up: no tab bar; the field stays in view.'],['colours','Custom colours','Portal Bloom picker in a sheet.']]],
+ ['Settings',[['settings','Settings','Warn before breaks opens to Snooze and Skip; Screen time replaces Smart breaks.'],['screenTime','Screen time','One number and two switches; no chart after onboarding. Calls and the 30-s unlock wait are fixed rules, stated in one line.'],['settings2','Settings, scrolled','Phone, then About and Quit.'],['perms','Permissions','Pushed page: each permission with its state.']]],
+ ['Break',[['breakStart','Break begins','The mascot blinks once inside the ring above the time left, then hands over to the breathing disc.'],['breakRun','Break running','Breathing disc, message, slide to end.'],['cardmode','Card mode','Backdrop off: the break as one card.']]],
+];
+const phoneHtml=(theme,land,key)=>{const r=S[key](land);return `<div class="phone ${theme} ${land?'land':''}">${sb(theme==='dark'||NIGHT.includes(key))}${r.html}${r.nav==null?'':nav(r.nav)}<div class="gest" style="${NIGHT.includes(key)?'background:#F4F4F3':''}"></div></div>`};
+let out='';
+GROUPS.forEach(([g,screens])=>{out+=`<section class="gallery-sec"><h2>${g}</h2>`;screens.forEach(([key,title,cap])=>{out+=`<p><b style="color:#151515;font-weight:500">${title}.</b> ${cap}</p><div class="grid vgrid" style="margin-bottom:34px">${VARIANTS.filter(v=>!v[1]).map(([th,land,lab])=>`<figure class="${land?'wide':''}" style="margin:0"><div class="vlabel">${title} · ${lab}</div>${phoneHtml(th,land,key)}</figure>`).join('')}<div class="lcol">${VARIANTS.filter(v=>v[1]).map(([th,land,lab])=>`<figure class="${land?'wide':''}" style="margin:0"><div class="vlabel">${title} · ${lab}</div>${phoneHtml(th,land,key)}</figure>`).join('')}</div></div>`});out+='</section>'});
+out+=`<section class="gallery-sec"><h2>App icon</h2><p>The awake mascot as a squircle icon: on white, and on the night stage for the dark themed icon.</p><div class="grid"><figure><div class="icon-wall"><div class="appicon" style="display:grid;place-items:center;overflow:hidden;background:#FFFFFF">${mascot('awake',124)}</div><div class="appicon" style="display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 55%,#1A1426 0%,#0B0A10 70%)">${mascot('awake',124)}</div></div></figure></div></section>`;
+document.getElementById('gallery').innerHTML=out;
+document.getElementById('rule').innerHTML=[['30','card'],['24','inner'],['14','content'],['10','switch · segment'],['7','knob']].map(([r,l])=>`<div><span style="width:${Math.max(28,r*2.4)}px;height:${Math.max(28,r*2.4)}px;border-radius:${r}px;background:#fff;border:1px solid #E4E4E7;display:block"></span>${r} · ${l}</div>`).join('');
+/* Landscape: the tab column's top lines up with the first card's top */
+function alignRail(){document.querySelectorAll('.phone.land').forEach(ph=>{const n=ph.querySelector(':scope>.nav'),c=ph.querySelector('.body .week>span, .body .bz');if(!n)return;const H=ph.clientHeight,h=n.offsetHeight,mid=(H-h)/2;const t=c?c.getBoundingClientRect().top-ph.getBoundingClientRect().top:mid;n.style.top=Math.min(t,H-h-12)+'px'})}
+requestAnimationFrame(alignRail);
+
+/* G2 squircle (continuous corner), Figma / iOS corner smoothing 0.6:
+   every rounded rectangle is clipped to this path and its border redrawn
+   along it, so all corners share one curve family in every browser. */
+function squirclePath(w,h,r,s=0.6){const m=Math.min(w,h)/2;r=Math.min(r,m);if(r<=0)return `M0 0H${w}V${h}H0Z`;let p=(1+s)*r;if(p>m){s=Math.max(0,m/r-1);p=(1+s)*r}const rad=x=>x*Math.PI/180;const arcM=90*(1-s),arc=Math.sin(rad(arcM/2))*r*Math.SQRT2,al=(90-arcM)/2,p34=r*Math.tan(rad(al/2)),be=45*s,c=p34*Math.cos(rad(be)),d=c*Math.tan(rad(be)),b=(p-arc-c-d)/3,a=2*b,f=n=>+n.toFixed(3);
+return `M${f(w-p)} 0 c${f(a)} 0 ${f(a+b)} 0 ${f(a+b+c)} ${f(d)} a${f(r)} ${f(r)} 0 0 1 ${f(arc)} ${f(arc)} c${f(d)} ${f(c)} ${f(d)} ${f(b+c)} ${f(d)} ${f(a+b+c)} L${f(w)} ${f(h-p)} c0 ${f(a)} 0 ${f(a+b)} ${f(-d)} ${f(a+b+c)} a${f(r)} ${f(r)} 0 0 1 ${f(-arc)} ${f(arc)} c${f(-c)} ${f(d)} ${f(-(b+c))} ${f(d)} ${f(-(a+b+c))} ${f(d)} L${f(p)} ${f(h)} c${f(-a)} 0 ${f(-(a+b))} 0 ${f(-(a+b+c))} ${f(-d)} a${f(r)} ${f(r)} 0 0 1 ${f(-arc)} ${f(-arc)} c${f(-d)} ${f(-c)} ${f(-d)} ${f(-(b+c))} ${f(-d)} ${f(-(a+b+c))} L0 ${f(p)} c0 ${f(-a)} 0 ${f(-(a+b))} ${f(d)} ${f(-(a+b+c))} a${f(r)} ${f(r)} 0 0 1 ${f(arc)} ${f(-arc)} c${f(c)} ${f(-d)} ${f(b+c)} ${f(-d)} ${f(a+b+c)} ${f(-d)} Z`}
+function squircle(){document.querySelectorAll('.bz,.bz>.in,.sq,.sq i,.seg,.seg span,.tb,.sheet,.rule span,.strip,.cardmode,.appicon,.wall div').forEach(el=>{const cs=getComputedStyle(el),r=parseFloat(cs.borderTopLeftRadius)||0,w=el.offsetWidth,h=el.offsetHeight;if(!w||!h||!r)return;el.style.clipPath=`path('${squirclePath(w,h,r)}')`;const bw=parseFloat(cs.borderTopWidth)||0;el.querySelector(':scope>svg.sqb')?.remove();if(bw>0){const col=el.dataset.bc||(el.dataset.bc=cs.borderTopColor);el.style.borderColor='transparent';const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('class','sqb');sv.setAttribute('style',`position:absolute;left:${-bw}px;top:${-bw}px;width:${w}px;height:${h}px;pointer-events:none;overflow:visible`);sv.innerHTML=`<path transform="translate(${bw/2} ${bw/2})" d="${squirclePath(w-bw,h-bw,r-bw/2)}" fill="none" stroke="${col}" stroke-width="${bw}"/>`;el.appendChild(sv)}})}
+requestAnimationFrame(()=>requestAnimationFrame(squircle));
+document.fonts&&document.fonts.ready.then(squircle);
+</script>
+</body></html>

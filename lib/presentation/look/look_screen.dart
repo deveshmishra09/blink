@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
+import '../../platform/ui_bridge.dart' show UiBridge;
+import '../../vendor/portal_labs/bloom_color_picker/bloom_color_picker.dart';
+import '../../vendor/portal_labs/bloom_color_picker/models/bloom_color_picker_style.dart';
 import '../edit.dart';
 import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
-import '../widgets/color_picker.dart';
 
 /// Break colour sets: background and text (the first is the default).
 const List<(String, String, String)> colourSets = [
@@ -18,59 +22,17 @@ const List<(String, String, String)> colourSets = [
   ('Paper', '#e9e7e2', '#111111'),
 ];
 
-const Map<SoundType, IconData> _soundIcons = {
-  SoundType.none: Icons.volume_off_outlined,
-  SoundType.gong: Icons.notifications_none,
-  SoundType.blip: Icons.circle_outlined,
-  SoundType.bloop: Icons.water_drop_outlined,
-  SoundType.ping: Icons.auto_awesome_outlined,
-  SoundType.scifi: Icons.graphic_eq,
-};
-
 /// Look tab: live preview, colours, backdrop, words and sound (PRD FR-UI-8,
 /// Study 6.2 Customization and General title and message).
 class LookScreen extends ConsumerWidget {
   const LookScreen({super.key});
 
-  Future<void> _custom(BuildContext context, WidgetRef ref) async {
+  Future<void> _custom(BuildContext context) async {
     await showBlinkSheet<void>(
       context,
       title: 'Custom colours',
-      builder: (context) => Consumer(
-        builder: (context, ref, _) {
-          final d = ref.watch(savedSettingsProvider).value!;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ColorField(
-                label: 'Primary color',
-                hex: d.backgroundColor,
-                onChanged: (v) =>
-                    ref.editSettings((s) => s.copyWith(backgroundColor: v)),
-              ),
-              const SizedBox(height: 8),
-              ColorField(
-                label: 'Text color',
-                hex: d.textColor,
-                onChanged: (v) =>
-                    ref.editSettings((s) => s.copyWith(textColor: v)),
-              ),
-              const SizedBox(height: 14),
-              BlinkSolidButton(
-                label: 'Reset',
-                quiet: true,
-                onPressed: () => ref.editSettings(
-                  (s) => s.copyWith(
-                    backgroundColor: Settings.defaults.backgroundColor,
-                    textColor: Settings.defaults.textColor,
-                    backdropOpacity: Settings.defaults.backdropOpacity,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+      message: 'Tap a colour, then pick from the bloom.',
+      builder: (context) => const _CustomColours(),
     );
   }
 
@@ -87,12 +49,11 @@ class LookScreen extends ConsumerWidget {
       root: true,
       children: [
         _Preview(settings: d),
+        const BlinkSection('Colours'),
         BlinkCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Colours', style: BlinkType.label.copyWith(color: t.text1)),
-              const SizedBox(height: 10),
               _SwatchRow(
                 children: [
                   for (final (name, b, f) in colourSets)
@@ -105,171 +66,351 @@ class LookScreen extends ConsumerWidget {
                       ),
                     ),
                   _Swatch(
-                    color: custom ? parseHex(bg)! : t.raised,
+                    color: custom ? parseHex(bg)! : t.muted,
                     label: 'Custom colours',
                     selected: custom,
                     icon: custom ? null : Icons.add,
-                    onTap: () => _custom(context, ref),
+                    onTap: () => _custom(context),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        BlinkCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Backdrop',
-                      style: BlinkType.label.copyWith(color: t.text1),
-                    ),
-                    Text(
-                      'Dim the screen behind the break',
-                      style: BlinkType.caption.copyWith(color: t.text2),
-                    ),
-                  ],
+              Divider(height: 1, thickness: 1, color: t.divider),
+              BlinkListRow(
+                title: 'Backdrop',
+                subtitle: 'Dim the screen behind',
+                enabled: popup,
+                trailing: BlinkToggle(
+                  value: d.showBackdrop,
+                  semanticLabel: 'Backdrop',
+                  onChanged: popup
+                      ? (v) =>
+                            ref.editSettings((s) => s.copyWith(showBackdrop: v))
+                      : null,
                 ),
               ),
-              BlinkToggle(
-                value: d.showBackdrop,
-                semanticLabel: 'Backdrop',
-                onChanged: popup
-                    ? (v) =>
-                          ref.editSettings((s) => s.copyWith(showBackdrop: v))
-                    : null,
+              Divider(height: 1, thickness: 1, color: t.divider),
+              _LiveSlider(
+                value: d.backdropOpacity,
+                min: .2,
+                enabled: d.showBackdrop && popup,
+                label: 'Backdrop opacity',
+                leading: SizedBox(
+                  width: 52,
+                  child: Text(
+                    'Opacity',
+                    style: BlinkType.caption.copyWith(color: t.text2),
+                  ),
+                ),
+                showPercent: true,
+                onDone: (v) =>
+                    ref.editSettings((s) => s.copyWith(backdropOpacity: v)),
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              BlinkListRow(
+                title: 'Mascot',
+                subtitle: 'Blinks as a break starts',
+                enabled: popup,
+                trailing: BlinkToggle(
+                  value: d.breakMascot,
+                  semanticLabel: 'Mascot at the start of a break',
+                  onChanged: popup
+                      ? (v) =>
+                            ref.editSettings((s) => s.copyWith(breakMascot: v))
+                      : null,
+                ),
               ),
             ],
           ),
         ),
-        _LiveSlider(
-          value: d.backdropOpacity,
-          min: .2,
-          enabled: d.showBackdrop && popup,
-          label: 'Backdrop opacity',
-          leading: Icon(Icons.circle_outlined, size: 20, color: t.text2),
-          showPercent: true,
-          onDone: (v) =>
-              ref.editSettings((s) => s.copyWith(backdropOpacity: v)),
-        ),
-        _TextCard(
-          label: 'Title',
-          value: d.breakTitle,
-          maxLength: Settings.maxTitleLength,
-          big: true,
-          onChanged: (v) => ref.editSettings((s) => s.copyWith(breakTitle: v)),
-        ),
-        _TextCard(
-          label: 'Message',
-          value: d.breakMessage,
-          maxLength: Settings.maxMessageLength,
-          hint: 'Enter your break message...',
-          onChanged: (v) =>
-              ref.editSettings((s) => s.copyWith(breakMessage: v)),
-        ),
+        const BlinkSection('Words'),
         BlinkCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Sound', style: BlinkType.label.copyWith(color: t.text1)),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              _TextField(
+                label: 'Title',
+                value: d.breakTitle,
+                maxLength: Settings.maxTitleLength,
+                big: true,
+                onChanged: (v) =>
+                    ref.editSettings((s) => s.copyWith(breakTitle: v)),
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              _TextField(
+                label: 'Message',
+                value: d.breakMessage,
+                maxLength: Settings.maxMessageLength,
+                hint: 'Enter your break message...',
+                onChanged: (v) =>
+                    ref.editSettings((s) => s.copyWith(breakMessage: v)),
+              ),
+            ],
+          ),
+        ),
+        const BlinkSection('Sound'),
+        const _SoundSection(),
+      ],
+    );
+  }
+}
+
+/// The two colours of a custom break, each a Bloom picker.
+class _CustomColours extends ConsumerWidget {
+  const _CustomColours();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(savedSettingsProvider).value!;
+    final t = context.tokens;
+    final style = BloomColorPickerStyle(
+      closedRadius: 16,
+      bloomRadius: 96,
+      pillBackgroundColor: t.muted,
+      pillTextColor: t.text1,
+      iconColor: t.text2,
+      textStyle: BlinkType.caption.copyWith(fontSize: 12.5, color: t.text1),
+    );
+    Widget picker(String label, String hex, ValueChanged<String> set) =>
+        BlinkListRow(
+          title: label,
+          trailing: BloomColorPicker(
+            key: ValueKey(label),
+            initialColor: parseHex(hex) ?? t.text1,
+            style: style,
+            colors: _bloomColours,
+            onColorChanged: (c) => set(toHex(c)),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BlinkList(
+          children: [
+            picker(
+              'Back',
+              d.backgroundColor,
+              (v) => ref.editSettings((s) => s.copyWith(backgroundColor: v)),
+            ),
+            picker(
+              'Text',
+              d.textColor,
+              (v) => ref.editSettings((s) => s.copyWith(textColor: v)),
+            ),
+          ],
+        ),
+        const SizedBox(height: BlinkSpace.gap),
+        Row(
+          children: [
+            Expanded(
+              child: BlinkActionPill(
+                label: 'Reset',
+                icon: Icons.refresh,
+                quiet: true,
+                onPressed: () => ref.editSettings(
+                  (s) => s.copyWith(
+                    backgroundColor: Settings.defaults.backgroundColor,
+                    textColor: Settings.defaults.textColor,
+                    backdropOpacity: Settings.defaults.backdropOpacity,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: BlinkActionPill(
+                label: 'Done',
+                icon: Icons.check,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The bloom's petals: twelve hues around the wheel and a grey.
+const List<Color> _bloomColours = [
+  Color(0xFFE25C5C),
+  Color(0xFFE2885C),
+  Color(0xFFE2C35C),
+  Color(0xFF9FD25C),
+  Color(0xFF5CC98A),
+  Color(0xFF5CC9C2),
+  Color(0xFF5C9FE2),
+  Color(0xFF5C6BE2),
+  Color(0xFF8E5CE2),
+  Color(0xFFC25CE2),
+  Color(0xFFE25CA8),
+  Color(0xFF8A8A8A),
+];
+
+/// One sound (`.row.snd`): a play glyph that fills its box, so it starts
+/// on the content line like every other row's icon; the name; a tick.
+/// How long each sound plays, so the row can turn back from pause to
+/// play when it ends (the start cue of Blip and Gong).
+const Map<SoundType, Duration> _soundLength = {
+  SoundType.nudge: Duration(milliseconds: 940),
+  SoundType.pop: Duration(milliseconds: 650),
+  SoundType.chime: Duration(milliseconds: 1760),
+  SoundType.blip: Duration(milliseconds: 720),
+  SoundType.gong: Duration(milliseconds: 1720),
+};
+
+/// Sound: first how sound behaves (the Sound switch, the volume, silent
+/// mode and media), then the sounds to pick from. With the switch off
+/// the list rests, nothing ticked. A row plays its sound and turns to
+/// pause; tapping it again stops it, and the next play starts at 0:00.
+class _SoundSection extends ConsumerStatefulWidget {
+  const _SoundSection();
+
+  @override
+  ConsumerState<_SoundSection> createState() => _SoundSectionState();
+}
+
+class _SoundSectionState extends ConsumerState<_SoundSection> {
+  SoundType? _playing;
+  Timer? _ends;
+  late final UiBridge _bridge;
+
+  @override
+  void initState() {
+    super.initState();
+    _bridge = ref.read(uiBridgeProvider);
+  }
+
+  @override
+  void dispose() {
+    _ends?.cancel();
+    if (_playing != null) _bridge.stopPreview();
+    super.dispose();
+  }
+
+  void _play(SoundType type, double volume) {
+    _ends?.cancel();
+    _bridge.previewSound(type, volume);
+    setState(() => _playing = type);
+    _ends = Timer(_soundLength[type] ?? const Duration(seconds: 1), () {
+      if (mounted) setState(() => _playing = null);
+    });
+  }
+
+  void _stop() {
+    _ends?.cancel();
+    _bridge.stopPreview();
+    setState(() => _playing = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(savedSettingsProvider).value!;
+    final t = context.tokens;
+    final on = d.soundType != SoundType.none;
+    if (on) lastSound = d.soundType;
+    void edit(Settings Function(Settings) f) => ref.editSettings(f);
+    final sounds = [
+      for (final e in soundLabels.entries)
+        if (e.key != SoundType.none) e,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BlinkCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BlinkListRow(
+                icon: on ? Icons.volume_up : Icons.volume_off,
+                title: 'Break sound',
+                subtitle: on ? soundLabels[d.soundType] : 'Off',
+                trailing: BlinkToggle(
+                  value: on,
+                  semanticLabel: 'Break sound',
+                  onChanged: (v) {
+                    if (!v && _playing != null) _stop();
+                    edit(
+                      (s) =>
+                          s.copyWith(soundType: v ? lastSound : SoundType.none),
+                    );
+                  },
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              _LiveSlider(
+                value: d.breakSoundVolume,
+                enabled: on,
+                label: 'Break sound volume',
+                leading: Icon(Icons.volume_mute, size: 18, color: t.text2),
+                trailing: Icon(Icons.volume_up, size: 18, color: t.text2),
+                onDone: (v) {
+                  edit((s) => s.copyWith(breakSoundVolume: v));
+                  if (on) _play(d.soundType, v);
+                },
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              BlinkListRow(
+                icon: Icons.notifications,
+                title: 'Play in silent mode',
+                subtitle: d.playSoundsWhenSilenced
+                    ? 'On: total silence still mutes'
+                    : 'Off: follows your ringer',
+                enabled: on,
+                trailing: BlinkToggle(
+                  value: d.playSoundsWhenSilenced,
+                  semanticLabel:
+                      'Play sounds in silent and Do Not Disturb modes',
+                  onChanged: on
+                      ? (v) =>
+                            edit((s) => s.copyWith(playSoundsWhenSilenced: v))
+                      : null,
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: t.divider),
+              BlinkListRow(
+                icon: Icons.pause,
+                title: 'Pause media',
+                subtitle: 'Music and video stop',
+                trailing: BlinkToggle(
+                  value: d.pauseMediaDuringBreaks,
+                  semanticLabel: 'Pause media during breaks',
+                  onChanged: (v) =>
+                      edit((s) => s.copyWith(pauseMediaDuringBreaks: v)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: BlinkSpace.gap),
+        IgnorePointer(
+          ignoring: !on,
+          child: AnimatedOpacity(
+            opacity: on ? 1 : .45,
+            duration: const Duration(milliseconds: 180),
+            child: BlinkCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final e in soundLabels.entries)
-                    Expanded(
-                      child: _Scene(
-                        icon: _soundIcons[e.key]!,
-                        label: e.value,
-                        on: d.soundType == e.key,
-                        onTap: () {
-                          ref.editSettings((s) => s.copyWith(soundType: e.key));
-                          if (e.key != SoundType.none) {
-                            ref
-                                .read(uiBridgeProvider)
-                                .previewSound(e.key, d.breakSoundVolume);
-                          }
-                        },
-                      ),
+                  for (final (i, e) in sounds.indexed) ...[
+                    if (i > 0)
+                      Divider(height: 1, thickness: 1, color: t.divider),
+                    _SoundRow(
+                      label: e.value,
+                      enabled: on,
+                      selected: on && d.soundType == e.key,
+                      playing: _playing == e.key,
+                      onTap: () {
+                        if (_playing == e.key) return _stop();
+                        if (d.soundType != e.key) {
+                          edit((s) => s.copyWith(soundType: e.key));
+                        }
+                        _play(e.key, d.breakSoundVolume);
+                      },
                     ),
+                  ],
                 ],
               ),
-            ],
-          ),
-        ),
-        _LiveSlider(
-          value: d.breakSoundVolume,
-          label: 'Break sound volume',
-          leading: Icon(Icons.volume_mute, size: 20, color: t.text2),
-          trailing: Icon(Icons.volume_up, size: 20, color: t.text2),
-          onDone: (v) {
-            ref.editSettings((s) => s.copyWith(breakSoundVolume: v));
-            if (d.soundType != SoundType.none) {
-              ref.read(uiBridgeProvider).previewSound(d.soundType, v);
-            }
-          },
-        ),
-        BlinkCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'In silent and Do Not Disturb',
-                      style: BlinkType.label.copyWith(color: t.text1),
-                    ),
-                    Text(
-                      d.playSoundsWhenSilenced
-                          ? 'On · total silence still mutes sounds'
-                          : 'Off · sounds follow your ringer',
-                      style: BlinkType.caption.copyWith(color: t.text2),
-                    ),
-                  ],
-                ),
-              ),
-              BlinkToggle(
-                value: d.playSoundsWhenSilenced,
-                semanticLabel: 'Play sounds in silent and Do Not Disturb modes',
-                onChanged: (v) => ref.editSettings(
-                  (s) => s.copyWith(playSoundsWhenSilenced: v),
-                ),
-              ),
-            ],
-          ),
-        ),
-        BlinkCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pause media during breaks',
-                      style: BlinkType.label.copyWith(color: t.text1),
-                    ),
-                    Text(
-                      d.pauseMediaDuringBreaks
-                          ? 'On · music and video resume after the break'
-                          : 'Off · media keeps playing',
-                      style: BlinkType.caption.copyWith(color: t.text2),
-                    ),
-                  ],
-                ),
-              ),
-              BlinkToggle(
-                value: d.pauseMediaDuringBreaks,
-                semanticLabel: 'Pause media during breaks',
-                onChanged: (v) => ref.editSettings(
-                  (s) => s.copyWith(pauseMediaDuringBreaks: v),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],
@@ -277,7 +418,91 @@ class LookScreen extends ConsumerWidget {
   }
 }
 
-/// The break as it will look, in the user's colours.
+/// One sound: a play glyph that turns into pause while it plays, the
+/// name, a tick when chosen.
+class _SoundRow extends StatefulWidget {
+  const _SoundRow({
+    required this.label,
+    required this.enabled,
+    required this.selected,
+    required this.playing,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool enabled;
+  final bool selected;
+  final bool playing;
+  final VoidCallback onTap;
+
+  @override
+  State<_SoundRow> createState() => _SoundRowState();
+}
+
+class _SoundRowState extends State<_SoundRow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _morph = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: widget.playing ? 1 : 0,
+  );
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _morph,
+    curve: const Cubic(0.23, 1, 0.32, 1),
+  );
+
+  @override
+  void didUpdateWidget(_SoundRow old) {
+    super.didUpdateWidget(old);
+    if (old.playing == widget.playing) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _morph.value = widget.playing ? 1 : 0;
+    } else if (widget.playing) {
+      _morph.forward();
+    } else {
+      _morph.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _morph.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: widget.selected,
+      button: true,
+      enabled: widget.enabled,
+      label: 'Sound ${widget.label}',
+      hint: widget.playing ? 'Playing, tap to stop' : null,
+      onTap: widget.enabled ? widget.onTap : null,
+      excludeSemantics: true,
+      child: BlinkListRow(
+        title: widget.label,
+        vertical: 11,
+        onTap: widget.onTap,
+        leading: AnimatedIcon(
+          icon: AnimatedIcons.play_pause,
+          progress: _curve,
+          size: 20,
+          color: t.text1,
+        ),
+        trailing: BlinkCheck(on: widget.selected),
+      ),
+    );
+  }
+}
+
+/// The break as it will look, in the user's colours. The preview is the
+/// card's inner surface itself, so its corners sit 6 px inside the ring
+/// like every other card's.
 class _Preview extends StatelessWidget {
   const _Preview({required this.settings});
 
@@ -291,79 +516,77 @@ class _Preview extends StatelessWidget {
     final firstLine = settings.breakMessage.split('\n').take(2).join(' ');
     return Semantics(
       label: 'Preview of the break',
-      child: Container(
-        height: 168,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(BlinkTokens.radiusCard),
-          border: Border.all(color: t.line),
-        ),
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  settings.breakTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BlinkType.heading.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w300,
+      child: BlinkCard(
+        innerColor: bg,
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(
+          height: 122,
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    settings.breakTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BlinkType.heading.copyWith(
+                      fontWeight: FontWeight.w300,
+                      color: fg,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    firstLine,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: BlinkType.caption.copyWith(
+                      color: fg.withValues(alpha: .65),
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                bottom: 10,
+                width: 110,
+                height: 4,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 4, child: ColoredBox(color: t.highlight)),
+                      Expanded(
+                        flex: 6,
+                        child: ColoredBox(color: fg.withValues(alpha: .12)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: -2,
+                child: Text(
+                  countdown(Duration(seconds: settings.breakLengthSeconds)),
+                  style: BlinkType.display.copyWith(
+                    fontSize: 40,
+                    letterSpacing: -2,
                     color: fg,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  firstLine,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: BlinkType.caption.copyWith(
-                    color: fg.withValues(alpha: .65),
-                  ),
-                ),
-              ],
-            ),
-            Positioned(
-              left: 0,
-              bottom: 6,
-              width: 120,
-              height: 4,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Row(
-                  children: [
-                    Expanded(flex: 4, child: ColoredBox(color: t.highlight)),
-                    Expanded(
-                      flex: 6,
-                      child: ColoredBox(color: fg.withValues(alpha: .12)),
-                    ),
-                  ],
-                ),
               ),
-            ),
-            Positioned(
-              right: 0,
-              bottom: -4,
-              child: Text(
-                countdown(Duration(seconds: settings.breakLengthSeconds)),
-                style: BlinkType.display.copyWith(
-                  fontSize: 44,
-                  letterSpacing: -2.2,
-                  color: fg,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// One row of swatches (`.swatches`): 40 px circles 8 apart, shrinking
-/// together when the card is narrower than the row.
+/// One row of swatches (`.sw`): 33 px circles spread to both content
+/// edges; on a wide card they keep a 14 px gap instead of spreading. The
+/// first circle sits 4 px in, so the chosen one's ring meets the line.
 class _SwatchRow extends StatelessWidget {
   const _SwatchRow({required this.children});
 
@@ -372,16 +595,17 @@ class _SwatchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final n = children.length;
-      final size = ((c.maxWidth - 8 * (n - 1)) / n).clamp(24.0, 40.0);
+      final wide = c.maxWidth > 360;
       return Padding(
-        // Room for the selection ring, which draws outside the circle.
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.fromLTRB(4, 14, 0, 14),
         child: Row(
+          mainAxisAlignment: wide
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.spaceBetween,
           children: [
-            for (var i = 0; i < n; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              SizedBox.square(dimension: size, child: children[i]),
+            for (var i = 0; i < children.length; i++) ...[
+              if (wide && i > 0) const SizedBox(width: 14),
+              SizedBox.square(dimension: 33, child: children[i]),
             ],
           ],
         ),
@@ -390,8 +614,8 @@ class _SwatchRow extends StatelessWidget {
   );
 }
 
-/// A colour set (`.swatches i`): a circle with a hairline inside; the
-/// chosen one gets a 2 px ring in text colour, 2 px out.
+/// A colour set: a circle with a hairline inside; the chosen one gets a
+/// 2 px ring in text colour, 2 px out.
 class _Swatch extends StatelessWidget {
   const _Swatch({
     required this.color,
@@ -415,6 +639,7 @@ class _Swatch extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -427,74 +652,25 @@ class _Swatch extends StatelessWidget {
             boxShadow: selected
                 ? [
                     BoxShadow(color: t.text1, spreadRadius: 4),
-                    BoxShadow(color: t.page, spreadRadius: 2),
+                    BoxShadow(color: t.card, spreadRadius: 2),
                   ]
                 : const [],
           ),
           foregroundDecoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: t.lineStrong),
+            border: Border.all(
+              color: Colors.black.withValues(alpha: .1),
+              width: context.hairline,
+            ),
           ),
-          child: icon == null ? null : Icon(icon, size: 20, color: t.text1),
+          child: icon == null ? null : Icon(icon, size: 16, color: t.text1),
         ),
       ),
     );
   }
 }
 
-class _Scene extends StatelessWidget {
-  const _Scene({
-    required this.icon,
-    required this.label,
-    required this.on,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      container: true,
-      button: true,
-      selected: on,
-      label: label,
-      excludeSemantics: true,
-      child: BlinkPressable(
-        onTap: onTap,
-        button: false,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: on ? t.solid : t.raised,
-              ),
-              child: Icon(icon, size: 21, color: on ? t.onSolid : t.text1),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: BlinkType.caption.copyWith(
-                fontSize: 11.5,
-                color: on ? t.text1 : t.text2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A slider pill that follows the finger locally and saves on release,
+/// A slider row that follows the finger locally and saves on release,
 /// rounded to whole percent like the desktop.
 class _LiveSlider extends StatefulWidget {
   const _LiveSlider({
@@ -530,21 +706,18 @@ class _LiveSliderState extends State<_LiveSlider> {
     final t = context.tokens;
     return Opacity(
       opacity: widget.enabled ? 1 : .45,
-      child: BlinkSliderPill(
+      child: BlinkSlider(
         value: v,
         min: widget.min,
         semanticLabel: widget.label,
         leading: widget.leading,
         trailing: widget.showPercent
             ? SizedBox(
-                width: 40,
+                width: 34,
                 child: Text(
                   '${(v * 100).round()}%',
                   textAlign: TextAlign.end,
-                  style: BlinkType.caption.copyWith(
-                    fontSize: 13,
-                    color: t.text2,
-                  ),
+                  style: BlinkType.caption.copyWith(color: t.text2),
                 ),
               )
             : widget.trailing,
@@ -562,9 +735,11 @@ class _LiveSliderState extends State<_LiveSlider> {
   }
 }
 
-/// An editable text card; saves after typing pauses.
-class _TextCard extends StatefulWidget {
-  const _TextCard({
+/// An editable field (`.fld`) inside the Words card; saves after typing
+/// pauses. The title wraps to a second line rather than scrolling
+/// sideways, so the field never slides while typing.
+class _TextField extends StatefulWidget {
+  const _TextField({
     required this.label,
     required this.value,
     required this.maxLength,
@@ -581,10 +756,10 @@ class _TextCard extends StatefulWidget {
   final String? hint;
 
   @override
-  State<_TextCard> createState() => _TextCardState();
+  State<_TextField> createState() => _TextFieldState();
 }
 
-class _TextCardState extends State<_TextCard> {
+class _TextFieldState extends State<_TextField> {
   late final TextEditingController _c = TextEditingController(
     text: widget.value,
   );
@@ -592,7 +767,13 @@ class _TextCardState extends State<_TextCard> {
   final _debounce = Debouncer();
 
   @override
-  void didUpdateWidget(_TextCard old) {
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void didUpdateWidget(_TextField old) {
     super.didUpdateWidget(old);
     if (!_focus.hasFocus && widget.value != _c.text) _c.text = widget.value;
   }
@@ -609,31 +790,43 @@ class _TextCardState extends State<_TextCard> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final style = widget.big
-        ? BlinkType.heading.copyWith(
-            fontSize: 18,
-            fontWeight: FontWeight.w300,
-            color: t.text1,
-          )
-        : BlinkType.body.copyWith(height: 1.5, color: t.text1);
-    return BlinkCard(
+        ? BlinkType.body.copyWith(fontSize: 14.5, color: t.text1)
+        : BlinkType.body.copyWith(color: t.text1);
+    final focused = _focus.hasFocus;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.label, style: BlinkType.caption.copyWith(color: t.text2)),
+          Text(
+            widget.label,
+            style: BlinkType.sub.copyWith(
+              color: focused ? t.text1 : t.text2,
+              fontWeight: focused ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 3),
           TextField(
             controller: _c,
             focusNode: _focus,
             style: style,
             maxLength: widget.maxLength,
-            minLines: widget.big ? 1 : 3,
-            maxLines: widget.big ? 1 : 4,
+            minLines: widget.big ? 1 : 2,
+            maxLines: widget.big ? 2 : 4,
+            keyboardType: TextInputType.multiline,
+            textInputAction: widget.big
+                ? TextInputAction.done
+                : TextInputAction.newline,
+            onSubmitted: widget.big ? (_) => _focus.unfocus() : null,
             decoration: InputDecoration(
               filled: false,
               isDense: true,
-              contentPadding: const EdgeInsets.only(top: 4),
+              isCollapsed: true,
+              contentPadding: EdgeInsets.zero,
               border: InputBorder.none,
               counterText: '',
               hintText: widget.hint,
+              hintStyle: style.copyWith(color: t.text3),
               semanticCounterText: '',
             ),
             onChanged: (v) => _debounce(() => widget.onChanged(v)),

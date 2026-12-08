@@ -50,6 +50,7 @@ class AboutScreen extends ConsumerWidget {
       back: true,
       children: [
         BlinkCard(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -66,8 +67,13 @@ class AboutScreen extends ConsumerWidget {
                 '($upstreamUrl).',
               ),
               line(
-                'Geist typeface by the Geist Project Authors, SIL Open '
-                'Font License 1.1.',
+                'Urbanist typeface by the Urbanist Project Authors, SIL '
+                'Open Font License 1.1.',
+              ),
+              line('Mascot by ktnr.23 on Dribbble.'),
+              line(
+                'Sounds by pietix, soynoviembre and vadim_makes_sound on '
+                'Pixabay, and from BreakTimer.',
               ),
             ],
           ),

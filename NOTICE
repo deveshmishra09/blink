@@ -8,8 +8,8 @@ Blink is a derivative work of BreakTimer:
     https://github.com/tom-james-watson/breaktimer-app
     Licensed under the GNU General Public License, version 3 or later.
 
-Blink ports BreakTimer's behaviour, user-facing strings and sound assets
-(assets/sounds/*.wav) to Flutter for Android.
+Blink ports BreakTimer's behaviour, user-facing strings and two of its sounds
+(Blip and Gong) to Flutter for Android.
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software
@@ -22,13 +22,42 @@ PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 Third-party assets:
 
-    Geist typeface (assets/fonts/Geist-*.ttf), Light, Regular and Medium
-    Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
+    Urbanist typeface (assets/fonts/Urbanist-*.ttf), Light to Bold, static
+    instances of the variable font
+    Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist)
     Licensed under the SIL Open Font License, version 1.1 (assets/fonts/OFL.txt).
 
-    Break sounds (assets/sounds/*.wav), copied unchanged from BreakTimer 2.1.0
-    (app/renderer/public/sounds), GPL-3.0-or-later.
+    Blip and Gong (assets/sounds/blip_*.ogg, gong_*.ogg), from BreakTimer 2.1.0
+    (app/renderer/public/sounds), GPL-3.0-or-later; re-encoded from WAV to
+    loudness-matched Ogg Vorbis.
 
-    The tab bar contains code adapted from portal_labs 0.38.0 (discrete_tabs)
-    by Luis Portal (https://github.com/lportals/portal_labs), MIT licence; see
+    Nudge, Pop and Chime (assets/sounds/<name>.ogg), sound effects from
+    Pixabay by pietix,
+    soynoviembre and vadim_makes_sound (https://pixabay.com), used under the
+    Pixabay Content License (https://pixabay.com/service/license-summary/);
+    re-encoded to loudness-matched Ogg Vorbis. These files are not covered
+    by the GPL.
+
+    The mascot (assets/mascot/ and the launcher icon), from "Mascot
+    Animation" by ktnr.23 (https://dribbble.com/shots/27740953-Mascot-Animation);
+    cut out, cropped and re-encoded. Not covered by the GPL.
+
+    The tab bar, the custom colour picker, the "Warn before breaks"
+    disclosure and the onboarding steps contain code adapted from
+    portal_labs (discrete_tabs, bloom_color_picker, disclosure_switch,
+    premium_progress_stepper) by Luis Portal
+    (https://github.com/lportals/portal_labs), MIT licence; see
     lib/vendor/portal_labs/LICENSE and lib/vendor/portal_labs/README.md.
+
+    The toasts contain code adapted from expo-dynamic-notifications
+    (https://github.com/expo/expo-dynamic-notifications), Copyright (c)
+    2015-present 650 Industries, Inc. (aka Expo), MIT licence; see
+    lib/vendor/dynamic_notifications/LICENSE and its README.md.
+
+    The welcome screen (lib/vendor/liquid_glass, shaders/glass.frag,
+    shaders/lens.frag) contains code adapted from Liquid Glass Screens by
+    Appllama (https://github.com/Appllama/liquid-glass-screens), by way of
+    its Flutter port, GPL-3.0; see lib/vendor/liquid_glass/LICENSE and
+    NOTICE.md. None of its artwork, wordmarks, stickers, backdrops or copy
+    is used: Blink draws its own (lib/presentation/onboarding/astro_art.dart).
+    Blink is not affiliated with Appllama or any company it references.

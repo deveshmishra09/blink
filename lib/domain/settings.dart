@@ -1,8 +1,13 @@
 /// Settings schema ported from BreakTimer `app/types/settings.ts`.
 ///
-/// Field names, units, enum wire values and defaults are identical to the
-/// desktop app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced`,
-/// `pauseMediaDuringBreaks`, `highlightColor` and `appTheme`.
+/// Field names, units and enum wire values are identical to the desktop
+/// app (PRD 5.1), plus the Android-only `playSoundsWhenSilenced`,
+/// `pauseMediaDuringBreaks`, `highlightColor`, `appTheme` and `breakMascot`.
+/// Defaults follow the desktop app except where a phone differs: a break
+/// every 20 minutes for 20 seconds (the 20-20-20 eye rule, short enough
+/// to keep as a habit), the soft Nudge sound at 70 %, a graphite break
+/// colour, and breaks that begin at once (no warning strip; Warn before
+/// breaks turns it on) with End breaks early on.
 library;
 
 enum NotificationType {
@@ -15,17 +20,33 @@ enum NotificationType {
 
 enum SoundType {
   none('NONE'),
-  gong('GONG'),
+  nudge('NUDGE'),
+  pop('POP'),
+  chime('CHIME'),
   blip('BLIP'),
-  bloop('BLOOP'),
-  ping('PING'),
-  scifi('SCIFI');
+  gong('GONG');
 
   const SoundType(this.wire);
   final String wire;
 
-  /// Asset file stem, as in BreakTimer's `sounds/<type>_<start|end>.wav`.
+  /// Asset file stem: `sounds/<stem>_<start|end>.ogg` for Blip and Gong,
+  /// which keep BreakTimer's two cues, or `sounds/<stem>.ogg` for both.
   String get fileStem => wire.toLowerCase();
+
+  /// BreakTimer's Bloop, Ping and Sci-fi are no longer shipped; settings
+  /// that name them (imports, older installs) play Blip. Blink's earlier
+  /// longer sounds (Sparkle to Drift) were dropped for soft ones and play
+  /// Nudge.
+  static SoundType? fromWire(Object? wire) => switch (wire) {
+    'BLOOP' || 'PING' || 'SCIFI' => SoundType.blip,
+    'SPARKLE' ||
+    'RIPPLE' ||
+    'SWELL' ||
+    'CASCADE' ||
+    'BREEZE' ||
+    'DRIFT' => SoundType.nudge,
+    _ => _byWire(SoundType.values, wire, (e) => e.wire),
+  };
 }
 
 /// The app's single highlight colour (dial, progress, active card). Android
@@ -180,8 +201,8 @@ final class Settings {
     this.trayTextEnabled = true,
     this.trayTextMode = TrayTextMode.timeToNextBreak,
     this.notificationType = NotificationType.popup,
-    this.breakFrequencySeconds = 28 * 60,
-    this.breakLengthSeconds = 2 * 60,
+    this.breakFrequencySeconds = 20 * 60,
+    this.breakLengthSeconds = 20,
     this.postponeLengthSeconds = 3 * 60,
     this.postponeLimit = 0,
     this.workingHoursEnabled = true,
@@ -195,12 +216,13 @@ final class Settings {
       Weekday.sunday: _weekendDefault,
     },
     this.idleResetEnabled = true,
-    this.idleResetLengthSeconds = 5 * 60,
+    this.idleResetLengthSeconds = 2 * 60,
     this.idleResetNotification = false,
-    this.soundType = SoundType.gong,
-    this.breakSoundVolume = 1,
+    this.soundType = SoundType.nudge,
+    this.breakSoundVolume = 0.7,
     this.playSoundsWhenSilenced = false,
     this.pauseMediaDuringBreaks = false,
+    this.breakMascot = true,
     this.highlightColor = HighlightColor.sage,
     this.appTheme = AppTheme.device,
     this.breakTitle = 'Time for a break.',
@@ -212,7 +234,7 @@ final class Settings {
     this.endBreakEnabled = true,
     this.skipBreakEnabled = false,
     this.postponeBreakEnabled = true,
-    this.immediatelyStartBreaks = false,
+    this.immediatelyStartBreaks = true,
   });
 
   final bool autoLaunch;
@@ -236,6 +258,9 @@ final class Settings {
   /// Take audio focus while a break runs, so music and video pause and
   /// resume after it.
   final bool pauseMediaDuringBreaks;
+
+  /// The mascot blinks once in the ring as a full-screen break starts.
+  final bool breakMascot;
   final HighlightColor highlightColor;
   final AppTheme appTheme;
   final String breakTitle;
@@ -275,6 +300,7 @@ final class Settings {
     double? breakSoundVolume,
     bool? playSoundsWhenSilenced,
     bool? pauseMediaDuringBreaks,
+    bool? breakMascot,
     HighlightColor? highlightColor,
     AppTheme? appTheme,
     String? breakTitle,
@@ -309,6 +335,7 @@ final class Settings {
         playSoundsWhenSilenced ?? this.playSoundsWhenSilenced,
     pauseMediaDuringBreaks:
         pauseMediaDuringBreaks ?? this.pauseMediaDuringBreaks,
+    breakMascot: breakMascot ?? this.breakMascot,
     highlightColor: highlightColor ?? this.highlightColor,
     appTheme: appTheme ?? this.appTheme,
     breakTitle: breakTitle ?? this.breakTitle,
@@ -346,6 +373,7 @@ final class Settings {
     'breakSoundVolume': breakSoundVolume,
     'playSoundsWhenSilenced': playSoundsWhenSilenced,
     'pauseMediaDuringBreaks': pauseMediaDuringBreaks,
+    'breakMascot': breakMascot,
     'highlightColor': highlightColor.wire,
     'appTheme': appTheme.wire,
     'breakTitle': breakTitle,
@@ -469,11 +497,7 @@ final class Settings {
         d.idleResetNotification,
         asBool,
       ),
-      soundType: read(
-        'soundType',
-        d.soundType,
-        (v) => _byWire(SoundType.values, v, (e) => e.wire),
-      ),
+      soundType: read('soundType', d.soundType, SoundType.fromWire),
       breakSoundVolume: read(
         'breakSoundVolume',
         d.breakSoundVolume,
@@ -489,6 +513,7 @@ final class Settings {
         d.pauseMediaDuringBreaks,
         asBool,
       ),
+      breakMascot: read('breakMascot', d.breakMascot, asBool),
       highlightColor: read(
         'highlightColor',
         d.highlightColor,
@@ -555,6 +580,7 @@ final class Settings {
         other.breakSoundVolume == breakSoundVolume &&
         other.playSoundsWhenSilenced == playSoundsWhenSilenced &&
         other.pauseMediaDuringBreaks == pauseMediaDuringBreaks &&
+        other.breakMascot == breakMascot &&
         other.highlightColor == highlightColor &&
         other.appTheme == appTheme &&
         other.breakTitle == breakTitle &&
@@ -589,6 +615,7 @@ final class Settings {
     breakSoundVolume,
     playSoundsWhenSilenced,
     pauseMediaDuringBreaks,
+    breakMascot,
     highlightColor,
     appTheme,
     breakTitle,

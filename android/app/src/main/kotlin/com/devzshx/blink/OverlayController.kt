@@ -44,18 +44,28 @@ class OverlayController(
   private var removing = false
   private var current: OverlayCommand? = null
   private val forceRemove = Runnable { remove() }
+  private val relayoutLater = Runnable { relayout() }
 
   /** Turning the phone resizes the window to the new screen. */
   private val rotation =
     object : ComponentCallbacks {
       override fun onConfigurationChanged(newConfig: Configuration) {
-        val v = view ?: return
-        val c = current ?: return
-        windows.updateViewLayout(v, params(c))
+        relayout()
+        // The window metrics can still describe the old orientation when
+        // this arrives; lay out again once the rotation has settled.
+        handler.removeCallbacks(relayoutLater)
+        handler.postDelayed(relayoutLater, ROTATION_SETTLE_MS)
       }
 
       @Deprecated("Deprecated in Java") override fun onLowMemory() = Unit
     }
+
+  private fun relayout() {
+    val v = view ?: return
+    val c = current ?: return
+    if (removing) return
+    runCatching { windows.updateViewLayout(v, params(c)) }
+  }
 
   val isShowing: Boolean
     get() = view != null
@@ -145,6 +155,7 @@ class OverlayController(
   private fun teardown() {
     val e = engine ?: return
     context.unregisterComponentCallbacks(rotation)
+    handler.removeCallbacks(relayoutLater)
     val messenger = e.dartExecutor.binaryMessenger
     app.hub.detachUi(messenger)
     OverlayHost.setUp(messenger, null)
@@ -169,26 +180,31 @@ class OverlayController(
     val params =
       when {
         command.kind == OverlayKind.STRIP -> {
-          // A floating pill with the actions under the text (v2-final):
-          // 10 px from each side, at most 480 px wide. On a landscape
-          // screen it is one row, with the actions beside the text.
-          val landscape = screenWidth > screenHeight
+          // The reminder card is pulled out of the top edge of the screen
+          // (dynamic notifications), so the window starts at the very top,
+          // under the status bar, and holds the card 10 px below the bar
+          // plus room for its shadow. The card is at most 420 px wide, 16
+          // px from each side; one layout in portrait and landscape.
           WindowManager.LayoutParams(
-              max(
-                px(240),
-                min(
-                  screenWidth - px(20),
-                  px(if (landscape) STRIP_WIDE_WIDTH_DP else STRIP_WIDTH_DP),
-                ),
-              ),
-              px(if (landscape) STRIP_WIDE_HEIGHT_DP else STRIP_HEIGHT_DP),
+              min(screenWidth, px(STRIP_WIDTH_DP + 2 * STRIP_SIDE_DP)),
+              statusBar + px(STRIP_GAP_DP + STRIP_HEIGHT_DP + STRIP_SHADOW_DP),
               WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-              base or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+              base or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
               PixelFormat.TRANSLUCENT,
             )
             .apply {
               gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-              y = statusBar + px(10)
+              y = 0
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                setFitInsetsTypes(0)
+              } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+              }
             }
         }
         command.fullScreen ->
@@ -203,6 +219,9 @@ class OverlayController(
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 layoutInDisplayCutoutMode =
                   WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                // Reach under the status and navigation bars too, so no
+                // band of the app shows below the break page.
+                setFitInsetsTypes(0)
               } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                   WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -252,10 +271,13 @@ class OverlayController(
   private companion object {
     const val TAG = "BlinkOverlay"
     const val CLOSE_TIMEOUT_MS = 1_500L
-    const val STRIP_WIDTH_DP = 480
+    const val ROTATION_SETTLE_MS = 300L
+    // Keep in step with lib/presentation/overlay/strip.dart.
+    const val STRIP_WIDTH_DP = 420
+    const val STRIP_SIDE_DP = 16
+    const val STRIP_GAP_DP = 10
     const val STRIP_HEIGHT_DP = 136
-    const val STRIP_WIDE_WIDTH_DP = 640
-    const val STRIP_WIDE_HEIGHT_DP = 72
+    const val STRIP_SHADOW_DP = 44
     const val CARD_WIDTH_DP = 500
     const val CARD_HEIGHT_DP = 300
     const val LEGACY_STATUS_BAR_DP = 24

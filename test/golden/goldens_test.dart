@@ -1,5 +1,5 @@
 // PRD Chapter 9 D09 and T4.11: screens in light and dark, the strip and
-// the break card, rendered with the real Geist font. Platform-sensitive:
+// the break card, rendered with the real Urbanist font. Platform-sensitive:
 // generated and checked on macOS (`flutter test --tags golden
 // --update-goldens`); Linux CI excludes the tag.
 @Tags(['golden'])
@@ -126,15 +126,17 @@ Future<void> _overlay(
   );
   await tester.pump();
   await tester.pump(const Duration(seconds: 2));
+  // Delayed springs (the reminder's reveal) start on a timer: run them.
+  await tester.pump(const Duration(seconds: 2));
 }
 
 void main() {
   setUpAll(() async {
-    final geist = FontLoader('Geist');
-    for (final w in ['Light', 'Regular', 'Medium']) {
-      geist.addFont(rootBundle.load('assets/fonts/Geist-$w.ttf'));
+    final font = FontLoader('Urbanist');
+    for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold']) {
+      font.addFont(rootBundle.load('assets/fonts/Urbanist-$w.ttf'));
     }
-    await geist.load();
+    await font.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -186,6 +188,35 @@ void main() {
     );
   });
 
+  for (final (name, w, h) in [
+    ('onboarding_rhythm', 412.0, 915.0),
+    ('onboarding_rhythm_land', 915.0, 412.0),
+  ]) {
+    testWidgets(name, (tester) async {
+      _phone(tester, width: w, height: h);
+      WidgetsApp.debugAllowBannerOverride = false;
+      addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+      final bridge = FakeBridge(initialized: false);
+      addTearDown(bridge.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [uiBridgeProvider.overrideWithValue(bridge)],
+          retry: (_, _) => null,
+          child: const BlinkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mixed'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/$name.png'),
+      );
+    });
+  }
+
   testWidgets('strip, grace', (tester) async {
     await _overlay(
       tester,
@@ -196,7 +227,7 @@ void main() {
       ),
       start.add(const Duration(seconds: 10)),
       width: 392,
-      height: 136,
+      height: 214,
     );
     await expectLater(
       find.byType(OverlayApp),
@@ -214,7 +245,7 @@ void main() {
       ),
       start.add(const Duration(seconds: 75)),
       width: 392,
-      height: 136,
+      height: 214,
     );
     await expectLater(
       find.byType(OverlayApp),

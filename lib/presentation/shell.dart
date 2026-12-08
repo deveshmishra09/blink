@@ -81,10 +81,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(shellTabProvider);
-    final t = context.tokens;
-    final pad = MediaQuery.paddingOf(context);
-    final layout = context.layoutClass;
-    final rail = layout == LayoutClass.landscape;
+    final mq = MediaQuery.of(context);
+    final pad = mq.padding;
+    final rail = context.layoutClass == LayoutClass.landscape;
+    // The keyboard covers the bar's place: the bar steps aside rather
+    // than riding up over the fields.
+    final keyboard = mq.viewInsets.bottom > 0;
     // One Back handler for the shell: Back pops the open tab's own stack
     // first, then leaves the app. (A NavigatorPopHandler per tab would run
     // every tab's pop, even the hidden ones.)
@@ -104,91 +106,102 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
       ],
     );
+    final bar = BlinkTabBar(
+      tabs: _tabs,
+      index: index,
+      onSelect: _select,
+      vertical: rail,
+    );
     return PopScope(
       canPop: !(active?.canPop() ?? false),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _navigators[index].currentState?.maybePop();
       },
       child: Scaffold(
-        body: rail
-            // Landscape (adaptive): the same bar stands as a rail at the
-            // left, so the short screen keeps all its height for content.
-            ? Row(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(16 + pad.left, 0, 8, 0),
-                    child: Center(
-                      child: SizedBox(
-                        height:
-                            (MediaQuery.sizeOf(context).height -
-                                    pad.vertical -
-                                    32)
-                                .clamp(0.0, 248.0),
-                        child: BlinkTabBar(
-                          tabs: _tabs,
-                          index: index,
-                          onSelect: _select,
-                          vertical: true,
-                        ),
-                      ),
-                    ),
+        body: Stack(
+          children: [
+            stack,
+            if (rail)
+              // Landscape: the bar stands at the right edge, its top in
+              // line with the first content under the top bar, never so
+              // low that it leaves the screen.
+              Positioned(
+                right: 10 + pad.right,
+                top: railTop(context),
+                child: IgnorePointer(
+                  ignoring: keyboard,
+                  child: AnimatedOpacity(
+                    opacity: keyboard ? 0 : 1,
+                    duration: const Duration(milliseconds: 120),
+                    child: bar,
                   ),
-                  Expanded(
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      child: stack,
-                    ),
-                  ),
-                ],
+                ),
               )
-            : Stack(
-                children: [
-                  stack,
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 92 + pad.bottom,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [t.page.withValues(alpha: 0), t.page],
-                            stops: const [0, .62],
-                          ),
-                        ),
-                      ),
-                    ),
+            else
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: BlinkSpace.edge + pad.bottom,
+                child: IgnorePointer(
+                  ignoring: keyboard,
+                  child: AnimatedOpacity(
+                    opacity: keyboard ? 0 : 1,
+                    duration: const Duration(milliseconds: 120),
+                    child: Center(child: bar),
                   ),
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 20 + pad.bottom,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: BlinkTabBar(
-                          tabs: _tabs,
-                          index: index,
-                          onSelect: _select,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Room a tab page leaves at its foot: clear of the floating bar in
-/// portrait, a plain margin beside the rail in landscape.
+/// Height of the tab bar (46 px tabs, 5 px in, 1 px border).
+const double tabBarExtent = 46 + 10 + 2;
+
+/// Height of the rail in landscape: four tabs, 4 px apart.
+const double railExtent = 4 * 46 + 3 * 4 + 10 + 2;
+
+/// Where the landscape rail's top sits: in line with the first content
+/// under the top bar, or higher when the screen is too short for that.
+double railTop(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  final want = mq.padding.top + 48 + BlinkSpace.gap;
+  final most = mq.size.height - railExtent - BlinkSpace.gap - mq.padding.bottom;
+  return want.clamp(0, most < 0 ? 0 : most).toDouble();
+}
+
+/// The page margins every screen shares (v5 alignment rules): 16 at both
+/// sides in portrait, with room for the bar at the foot; in landscape 26
+/// on the camera side and room for the rail on the right.
+EdgeInsets pageInsets(BuildContext context) {
+  final pad = MediaQuery.paddingOf(context);
+  if (context.layoutClass == LayoutClass.landscape) {
+    return EdgeInsets.fromLTRB(
+      pad.left > BlinkSpace.edgeLandscape - 10
+          ? pad.left + 10
+          : BlinkSpace.edgeLandscape,
+      0,
+      10 + pad.right + 46 + 12 + BlinkSpace.gap,
+      BlinkSpace.edge + pad.bottom,
+    );
+  }
+  return EdgeInsets.fromLTRB(
+    BlinkSpace.edge,
+    0,
+    BlinkSpace.edge,
+    tabBarClearance(context),
+  );
+}
+
+/// Room a tab page leaves at its foot: clear of the bar in portrait (the
+/// bar, its 16 px margin and one 12 px gap), a plain margin in landscape.
 double tabBarClearance(BuildContext context) =>
-    (context.layoutClass == LayoutClass.landscape ? 16 : 120) +
+    (context.layoutClass == LayoutClass.landscape
+        ? BlinkSpace.edge
+        : BlinkSpace.edge + tabBarExtent + BlinkSpace.gap) +
     MediaQuery.paddingOf(context).bottom;
 
 /// Rebuilds the shell when a tab's stack changes, so Back knows whether
@@ -225,8 +238,9 @@ class TabScroll extends InheritedWidget {
   bool updateShouldNotify(TabScroll old) => old.controller != controller;
 }
 
-/// A tab page: optional back circle, the 34 dp light title, then cards
-/// 10 apart, with room under them for the tab bar.
+/// A page: the top bar (title centred, an optional back circle and
+/// action), then blocks 12 apart on the shared edge lines. Section labels
+/// carry their own space.
 class BlinkPage extends StatelessWidget {
   const BlinkPage({
     super.key,
@@ -235,76 +249,85 @@ class BlinkPage extends StatelessWidget {
     this.back = false,
     this.root = false,
     this.action,
+    this.leading,
+    this.tray,
   });
 
   final String title;
   final List<Widget> children;
   final bool back;
 
+  /// A bar pinned to the page's foot, over the list (Save / Discard); the
+  /// list keeps room for it so nothing hides under it.
+  final Widget? tray;
+
   /// A tab's root page: its list answers re-tap to top.
   final bool root;
   final Widget? action;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
+    final insets = pageInsets(context);
+    final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            if (back || action != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: Row(
-                  children: [
-                    if (back)
-                      BlinkCircleButton(
-                        icon: Icons.arrow_back,
-                        label: 'Back',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                    const Spacer(),
-                    ?action,
-                  ],
-                ),
-              ),
-            Expanded(
-              child: ListView(
-                controller: root ? TabScroll.of(context) : null,
-                padding: EdgeInsets.fromLTRB(
-                  14,
-                  back || action != null ? 8 : 12,
-                  14,
-                  tabBarClearance(context),
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: BlinkType.pageTitle.copyWith(color: t.text1),
-                      ),
-                    ),
-                  ),
-                  if (context.isWide)
-                    _TwoColumns(children: children)
-                  else
-                    for (var i = 0; i < children.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 10),
-                      children[i],
-                    ],
-                ],
-              ),
+      body: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(insets.left, top, insets.right, 0),
+            child: BlinkTopBar(
+              title: title,
+              back: back,
+              leading: leading,
+              trailing: action,
             ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ListView(
+                    controller: root ? TabScroll.of(context) : null,
+                    padding: insets.copyWith(
+                      top: 0,
+                      bottom:
+                          insets.bottom +
+                          (tray == null ? 0 : 56 + BlinkSpace.gap),
+                    ),
+                    children: [
+                      if (context.layoutClass == LayoutClass.expanded)
+                        _TwoColumns(children: children)
+                      else
+                        ...spaced(children),
+                    ],
+                  ),
+                ),
+                if (tray != null)
+                  Positioned(
+                    left: insets.left,
+                    right: insets.right,
+                    bottom: insets.bottom,
+                    child: tray!,
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
+
+/// [children] with the 12 px gap between blocks; a section label brings
+/// its own space, and the first block starts 12 under the top bar.
+List<Widget> spaced(List<Widget> children) => [
+  for (var i = 0; i < children.length; i++) ...[
+    if (children[i] is! BlinkSection &&
+        (i == 0 || children[i - 1] is! BlinkSection))
+      const SizedBox(height: BlinkSpace.gap),
+    children[i],
+  ],
+];
 
 /// Cards in two columns on a wide screen (responsive). A section label
 /// stays with the card after it; the first half of the cards fills the
@@ -351,19 +374,3 @@ class _TwoColumns extends StatelessWidget {
 /// Pushes [page] inside the current tab.
 Future<void> pushPage(BuildContext context, Widget page) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
-/// A small section label between lists ("Phone").
-class BlinkSection extends StatelessWidget {
-  const BlinkSection(this.label, {super.key});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-    child: Text(
-      label,
-      style: BlinkType.body.copyWith(fontSize: 13, color: context.tokens.text2),
-    ),
-  );
-}

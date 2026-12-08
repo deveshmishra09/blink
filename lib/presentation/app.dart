@@ -8,6 +8,7 @@ import 'onboarding/onboarding_screen.dart';
 import 'providers.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'widgets/toast.dart';
 
 /// Root of MainActivity's engine.
 class BlinkApp extends ConsumerStatefulWidget {
@@ -68,7 +69,7 @@ class _BlinkAppState extends ConsumerState<BlinkApp> {
         value: Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
-        child: DesignScale(child: child!),
+        child: DesignScale(child: BlinkToastHost.over(child!)),
       ),
       home: initialized.when(
         loading: () =>

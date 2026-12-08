@@ -94,4 +94,41 @@ void main() {
       isNull,
     );
   });
+
+  group('ranges never overlap', () {
+    WorkingHoursRange r(int from, int to) =>
+        WorkingHoursRange(fromMinutes: from, toMinutes: to);
+
+    test('ends are inclusive, so touching ranges overlap', () {
+      expect(rangesOverlap(r(540, 720), r(720, 800)), isTrue);
+      expect(rangesOverlap(r(540, 720), r(721, 800)), isFalse);
+      expect(firstOverlap([r(0, 10), r(20, 30), r(25, 40)]), (1, 2));
+      expect(firstOverlap([r(0, 10), r(20, 30)]), isNull);
+    });
+
+    test('a new range goes after the last one, on a 5 minute mark', () {
+      expect(freeRange([]), defaultWorkingRange);
+      expect(freeRange([defaultWorkingRange]), r(1085, 1145));
+      // Short of room at the end of the day: the free time is shorter.
+      expect(freeRange([r(540, 1400)]), r(1405, 1439));
+    });
+
+    test('with the evening full, it takes the longest free stretch', () {
+      expect(freeRange([r(600, 1439)]), r(0, 60));
+      expect(freeRange([r(0, 400), r(1000, 1439)]), r(405, 465));
+    });
+
+    test('nothing when no 15 minutes are free', () {
+      expect(freeRange([r(0, 1439)]), isNull);
+      expect(freeRange([r(0, 700), r(710, 1439)]), isNull);
+      for (final ranges in [
+        [defaultWorkingRange],
+        [r(0, 400), r(1000, 1439)],
+        [r(600, 1439)],
+      ]) {
+        final added = freeRange(ranges)!;
+        expect(firstOverlap([...ranges, added]), isNull);
+      }
+    });
+  });
 }

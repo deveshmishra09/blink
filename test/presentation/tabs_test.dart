@@ -17,9 +17,9 @@ Finder toggle(String label) =>
 bool toggleOn(WidgetTester tester, String label) =>
     tester.widget<BlinkToggle>(toggle(label)).onChanged != null;
 
-BlinkValueCard valueCard(WidgetTester tester, String label) =>
-    tester.widget<BlinkValueCard>(
-      find.byWidgetPredicate((w) => w is BlinkValueCard && w.label == label),
+BlinkValueRow valueCard(WidgetTester tester, String label) =>
+    tester.widget<BlinkValueRow>(
+      find.byWidgetPredicate((w) => w is BlinkValueRow && w.label == label),
     );
 
 Future<FakeBridge> show(
@@ -32,22 +32,37 @@ Future<FakeBridge> show(
   return bridge;
 }
 
+/// The warning strip on (Blink's default starts breaks at once).
+final _warned = Settings.defaults.copyWith(immediatelyStartBreaks: false);
+
 void main() {
+  testWidgets('defaults: breaks begin at once, End breaks early on', (
+    tester,
+  ) async {
+    expect(Settings.defaults.immediatelyStartBreaks, isTrue);
+    expect(Settings.defaults.endBreakEnabled, isTrue);
+    await show(tester, const SettingsScreen());
+    expect(find.text('Breaks begin at once'), findsOneWidget);
+    expect(toggle('Snooze'), findsNothing);
+  });
+
   group('Schedule', () {
     testWidgets('D01 type, interval, length and working hours', (tester) async {
       await show(tester, const ScheduleScreen());
       for (final t in [
-        'Popup break',
+        'Popup',
         'Notification',
         'Break every',
         'Break lasts',
-        'Working hours',
-        'Only show breaks during your work schedule',
+        'Work hours only',
+        'Pause breaks outside',
       ]) {
         expect(find.text(t), findsWidgets, reason: t);
       }
-      expect(valueCard(tester, 'Break every').value, '28');
-      expect(valueCard(tester, 'Break lasts').value, '2');
+      expect(valueCard(tester, 'Break every').value, '20');
+      expect(valueCard(tester, 'Break every').unit, 'min');
+      expect(valueCard(tester, 'Break lasts').value, '20');
+      expect(valueCard(tester, 'Break lasts').unit, 'sec');
     });
 
     testWidgets('instant apply: + on the interval saves at once', (
@@ -56,11 +71,11 @@ void main() {
       final bridge = await show(tester, const ScheduleScreen());
       await tester.tap(find.bySemanticsLabel('Increase Break every'));
       await tester.pumpAndSettle();
-      expect(bridge.saved.breakFrequencySeconds, 29 * 60);
+      expect(bridge.saved.breakFrequencySeconds, 21 * 60);
       expect(bridge.calls, ['save']);
     });
 
-    testWidgets('D02 breaks off disables type, times and working hours', (
+    testWidgets('v5: breaks paused from Home leave the schedule editable', (
       tester,
     ) async {
       await show(
@@ -68,16 +83,16 @@ void main() {
         const ScheduleScreen(),
         Settings.defaults.copyWith(breaksEnabled: false),
       );
-      expect(valueCard(tester, 'Break every').enabled, isFalse);
-      expect(valueCard(tester, 'Break lasts').enabled, isFalse);
-      expect(toggleOn(tester, 'Working hours'), isFalse);
+      expect(valueCard(tester, 'Break every').enabled, isTrue);
+      expect(valueCard(tester, 'Break lasts').enabled, isTrue);
+      expect(toggleOn(tester, 'Working hours'), isTrue);
       expect(
         tester
             .widget<BlinkSegmented<NotificationType>>(
               find.byType(BlinkSegmented<NotificationType>),
             )
             .onChanged,
-        isNull,
+        isNotNull,
       );
     });
 
@@ -108,17 +123,39 @@ void main() {
       ]);
       // One range: no remove button (the last range stays).
       expect(find.bySemanticsLabel('Remove range'), findsNothing);
+      // Add range drafts a range that does not overlap; nothing is saved
+      // until Save in the tray.
+      expect(find.text('Discard').hitTestable(), findsNothing);
       await tester.tap(find.text('Add range'));
       await tester.pumpAndSettle();
-      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(2));
+      expect(find.text('18:05'), findsOneWidget);
+      expect(find.text('19:05'), findsOneWidget);
+      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(1));
+      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
+      await tester.pumpAndSettle();
+      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, [
+        defaultWorkingRange,
+        const WorkingHoursRange(fromMinutes: 1085, toMinutes: 1145),
+      ]);
+      expect(find.text('Hours saved'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Remove range').first);
       await tester.pumpAndSettle();
-      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(1));
-
-      await tester.tap(find.text('Copy to other days'));
+      expect(find.text('Discard'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
-      final apply = find.widgetWithText(BlinkSolidButton, 'Apply');
-      expect(tester.widget<BlinkSolidButton>(apply).onPressed, isNull);
+      expect(find.bySemanticsLabel('Remove range'), findsNWidgets(2));
+      await tester.tap(find.bySemanticsLabel('Remove range').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
+      await tester.pumpAndSettle();
+      expect(bridge.saved.hoursFor(Weekday.sunday).ranges, hasLength(1));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Copy to days'));
+      await tester.pumpAndSettle();
+      final apply = find.widgetWithText(BlinkActionPill, 'Apply');
+      expect(tester.widget<BlinkActionPill>(apply).onPressed, isNull);
       await tester.tap(find.bySemanticsLabel('Saturday').last);
       await tester.pump();
       await tester.tap(apply);
@@ -138,9 +175,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('From 09:00'));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListWheelScrollView), const Offset(0, -83));
+      // The hour wheel, then Save in the sheet, then Save in the tray.
+      await tester.drag(
+        find.byType(ListWheelScrollView).first,
+        const Offset(0, -83),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Save'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        bridge.saved.hoursFor(Weekday.monday).ranges.first.fromMinutes,
+        9 * 60,
+      );
+      await tester.tap(find.widgetWithText(BlinkActionPill, 'Save'));
       await tester.pumpAndSettle();
       expect(
         bridge.saved.hoursFor(Weekday.monday).ranges.first.fromMinutes,
@@ -153,15 +205,17 @@ void main() {
     testWidgets('D01 colours, backdrop, words and sound', (tester) async {
       await show(tester, const LookScreen());
       for (final t in [
-        'Colours',
+        'COLOURS',
         'Backdrop',
+        'Mascot',
         'Title',
         'Message',
-        'Sound',
-        'In silent and Do Not Disturb',
-        'Pause media during breaks',
+        'SOUND',
+        'Play in silent mode',
+        'Pause media',
+        'Break sound',
+        'Nudge',
         'Gong',
-        'Sci-fi',
       ]) {
         await reveal(tester, find.text(t).first);
         expect(find.text(t), findsWidgets, reason: t);
@@ -208,22 +262,20 @@ void main() {
       expect(toggleOn(tester, 'Backdrop'), isFalse);
     });
 
-    testWidgets('a sound scene saves and previews at the volume', (
-      tester,
-    ) async {
+    testWidgets('a sound saves and previews at the volume', (tester) async {
       final bridge = await show(tester, const LookScreen());
-      await reveal(tester, find.bySemanticsLabel('Ping'));
-      await tester.tap(find.bySemanticsLabel('Ping'));
+      await reveal(tester, find.bySemanticsLabel('Sound Chime'));
+      await tester.tap(find.bySemanticsLabel('Sound Chime'));
       await tester.pumpAndSettle();
-      expect(bridge.saved.soundType, SoundType.ping);
-      expect(bridge.calls, contains('preview PING 1.0'));
+      expect(bridge.saved.soundType, SoundType.chime);
+      expect(bridge.calls, contains('preview CHIME 0.7'));
     });
   });
 
   testWidgets('Pause media during breaks is off, and turns on', (tester) async {
     final bridge = await show(tester, const LookScreen());
     await reveal(tester, toggle('Pause media during breaks'));
-    expect(find.text('Off · media keeps playing'), findsOneWidget);
+    expect(find.text('Music and video stop'), findsOneWidget);
     await tester.tap(toggle('Pause media during breaks'));
     await tester.pumpAndSettle();
     expect(bridge.saved.pauseMediaDuringBreaks, isTrue);
@@ -232,23 +284,23 @@ void main() {
   group('Settings', () {
     testWidgets('theme: Light, Device or Dark applies at once', (tester) async {
       final bridge = await show(tester, const SettingsScreen());
-      await reveal(tester, find.text('Dark'));
-      await tester.tap(find.text('Dark'));
+      await reveal(tester, find.bySemanticsLabel('Dark'));
+      await tester.tap(find.bySemanticsLabel('Dark'));
       await tester.pumpAndSettle();
       expect(bridge.saved.appTheme, AppTheme.dark);
-      await tester.tap(find.text('Light'));
+      await tester.tap(find.bySemanticsLabel('Light'));
       await tester.pumpAndSettle();
       expect(bridge.saved.appTheme, AppTheme.light);
     });
 
     testWidgets('D01 behaviour, highlight and phone rows', (tester) async {
-      await show(tester, const SettingsScreen());
+      await show(tester, const SettingsScreen(), _warned);
       for (final t in [
         'Snooze',
         'Skip',
-        'Immediately start breaks',
-        'Allow ending break early',
-        'Smart breaks',
+        'Warn before breaks',
+        'End breaks early',
+        'Screen time',
         'Highlight',
         'Start at boot',
         'Status text',
@@ -261,14 +313,20 @@ void main() {
       }
     });
 
-    testWidgets('D03 immediate start disables Snooze and Skip', (tester) async {
-      final bridge = await show(tester, const SettingsScreen());
+    testWidgets('D03 no warning hides Snooze and Skip', (tester) async {
+      final bridge = await show(tester, const SettingsScreen(), _warned);
       expect(toggleOn(tester, 'Snooze'), isTrue);
-      await tester.tap(toggle('Immediately start breaks'));
+      expect(find.text('Snooze or skip it first'), findsOneWidget);
+      await tester.tap(toggle('Warn before breaks'));
       await tester.pumpAndSettle();
       expect(bridge.saved.immediatelyStartBreaks, isTrue);
-      expect(toggleOn(tester, 'Snooze'), isFalse);
-      expect(toggleOn(tester, 'Skip'), isFalse);
+      expect(find.text('Breaks begin at once'), findsOneWidget);
+      expect(toggle('Snooze'), findsNothing);
+      expect(toggle('Skip'), findsNothing);
+      await tester.tap(toggle('Warn before breaks'));
+      await tester.pumpAndSettle();
+      expect(bridge.saved.immediatelyStartBreaks, isFalse);
+      expect(toggleOn(tester, 'Skip'), isTrue);
     });
 
     testWidgets('D02 notifications disable immediate start', (tester) async {
@@ -279,7 +337,13 @@ void main() {
           notificationType: NotificationType.notification,
         ),
       );
-      expect(toggleOn(tester, 'Immediately start breaks'), isFalse);
+      // Notification breaks always warn: the switch is locked on.
+      expect(toggleOn(tester, 'Warn before breaks'), isFalse);
+      expect(
+        tester.widget<BlinkToggle>(toggle('Warn before breaks')).value,
+        isTrue,
+      );
+      expect(toggleOn(tester, 'Snooze'), isTrue);
     });
 
     testWidgets('a highlight applies at once', (tester) async {
@@ -292,7 +356,7 @@ void main() {
     testWidgets('D01 D02 Snooze page: length and limit follow the switch', (
       tester,
     ) async {
-      final bridge = await show(tester, const SettingsScreen());
+      final bridge = await show(tester, const SettingsScreen(), _warned);
       await tester.tap(find.text('Snooze'));
       await tester.pumpAndSettle();
       expect(valueCard(tester, 'Snooze for').enabled, isTrue);
@@ -307,18 +371,26 @@ void main() {
       expect(valueCard(tester, 'Snooze for').enabled, isFalse);
     });
 
-    testWidgets('D02 Smart breaks page follows its switch', (tester) async {
-      await show(tester, const SettingsScreen());
-      await tester.tap(find.text('Smart breaks'));
+    testWidgets('D02 Screen time page: Never reset disables the rest', (
+      tester,
+    ) async {
+      final bridge = await show(tester, const SettingsScreen());
+      expect(find.text('Rest after 2 min'), findsOneWidget);
+      await tester.tap(find.text('Screen time'));
       await tester.pumpAndSettle();
-      expect(valueCard(tester, 'Minimum idle time').enabled, isTrue);
       expect(
-        toggleOn(tester, 'Show notification when break automatically detected'),
+        valueCard(tester, 'Away this long counts as a rest').enabled,
         isTrue,
       );
-      await tester.tap(toggle('Smart breaks'));
+      expect(toggleOn(tester, 'Notify on rest'), isTrue);
+      await tester.tap(toggle('Never reset'));
       await tester.pumpAndSettle();
-      expect(valueCard(tester, 'Minimum idle time').enabled, isFalse);
+      expect(bridge.saved.idleResetEnabled, isFalse);
+      expect(
+        valueCard(tester, 'Away this long counts as a rest').enabled,
+        isFalse,
+      );
+      expect(toggleOn(tester, 'Notify on rest'), isFalse);
     });
 
     testWidgets('D02 status text off disables its mode', (tester) async {
@@ -356,12 +428,7 @@ void main() {
       await tester.tap(find.text('Permissions'));
       await tester.pumpAndSettle();
       expect(find.text('Allowed'), findsNWidgets(2));
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) =>
-              w is BlinkCircleButton && w.label == 'Fix Appear over other apps',
-        ),
-      );
+      await tester.tap(find.widgetWithText(BlinkChip, 'Allow'));
       expect(bridge.calls, ['openOverlaySettings']);
       expect(find.textContaining('Autostart'), findsOneWidget);
     });

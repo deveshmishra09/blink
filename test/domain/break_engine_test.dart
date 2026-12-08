@@ -12,7 +12,11 @@ const _f = 60; // frequency used by the short scenarios
 const _quick = Settings(
   workingHoursEnabled: false,
   breakFrequencySeconds: _f,
+  breakLengthSeconds: 2 * 60,
+  soundType: SoundType.blip,
+  breakSoundVolume: 1,
   idleResetLengthSeconds: 5,
+  immediatelyStartBreaks: false,
 );
 
 void main() {
@@ -68,7 +72,7 @@ void main() {
       expect(h.state.currentBreakStartTime, h.now);
       expect(
         h.lastOf<PlaySound>().single,
-        const PlaySound(SoundType.gong, SoundCue.start, 1),
+        const PlaySound(SoundType.blip, SoundCue.start, 1),
       );
     });
 
@@ -241,7 +245,7 @@ void main() {
       expect(h.lastOf<CloseOverlay>(), hasLength(1));
       expect(
         h.lastOf<PlaySound>().single,
-        const PlaySound(SoundType.gong, SoundCue.end, 1),
+        const PlaySound(SoundType.blip, SoundCue.end, 1),
       );
       expect(h.secondsSinceLastBreak, 0);
       expect(
@@ -307,31 +311,33 @@ void main() {
     });
   });
 
-  group('away, lock and suspension', () {
-    test('A31 a suspension longer than the frequency resets (desktop T2)', () {
+  // Screen-time counting: R = 5 s rest, F = 60 s frequency.
+  group('screen time: away pauses, a rest restarts', () {
+    test('A31 screen off longer than the rest restarts the count', () {
       final h = EngineHarness(_quick)
         ..init()
-        ..run(const Duration(seconds: 1));
+        ..run(const Duration(seconds: 10));
       h
         ..jump(const Duration(minutes: 2))
         ..tick();
       expect(h.secondsSinceLastBreak, 0);
       expect(h.secondsToNextBreak, _f);
       expect(h.all<ShowIdleNotification>(), isEmpty);
-      expect(h.logs, contains('Break auto-detected via system suspension'));
+      expect(h.logs, contains('Break auto-detected via idle reset'));
     });
 
-    test('A32 suspension is detected while locked (desktop T3)', () {
+    test('A32 the lit lock screen pauses the count like screen off', () {
       final h = EngineHarness(_quick)
         ..init()
-        ..jump(const Duration(seconds: 1))
-        ..tick(idle: IdleState.locked)
-        ..jump(const Duration(minutes: 2))
-        ..tick(idle: IdleState.locked);
-      expect(h.secondsSinceLastBreak, 0);
+        ..run(const Duration(seconds: 10))
+        ..run(const Duration(seconds: 20), idle: IdleState.locked);
+      expect(h.secondsToNextBreak, 50, reason: 'paused while locked');
+      expect(h.state.havingBreak, isFalse);
+      h.run(const Duration(seconds: 1));
+      expect(h.secondsToNextBreak, _f, reason: '20 s away is a rest');
     });
 
-    test('A33 an away gap between R and F is an idle reset with notice', () {
+    test('A33 an away gap of at least the rest resets with notice', () {
       final h = EngineHarness(_quick.copyWith(idleResetNotification: true))
         ..init()
         ..run(const Duration(seconds: 10));
@@ -344,7 +350,7 @@ void main() {
       expect(h.logs, contains('Break auto-detected via idle reset'));
     });
 
-    test('A34 with Smart Breaks off the reset happens without notice', () {
+    test('A34 Never reset: time away only pauses, without notice', () {
       final h =
           EngineHarness(
               _quick.copyWith(
@@ -355,71 +361,79 @@ void main() {
             ..init()
             ..run(const Duration(seconds: 10));
       h
-        ..jump(const Duration(seconds: 30))
+        ..jump(const Duration(hours: 8))
         ..tick();
       expect(h.all<ShowIdleNotification>(), isEmpty);
-      expect(h.secondsSinceLastBreak, 0);
+      expect(h.secondsToNextBreak, 50);
+      expect(h.secondsSinceLastBreak, 10, reason: 'screen time only');
     });
 
-    test('A35 a gap within R changes nothing; an overdue break fires', () {
+    test('A35 an absence shorter than the rest pauses the count', () {
+      final h = EngineHarness(_quick.copyWith(idleResetLengthSeconds: 60))
+        ..init()
+        ..run(const Duration(seconds: 20));
+      h
+        ..jump(const Duration(seconds: 30))
+        ..tick();
+      expect(h.secondsToNextBreak, 40);
+      expect(h.secondsSinceLastBreak, 20);
+    });
+
+    test('A36 a break due at the unlock waits 30 s', () {
       final h = EngineHarness(_quick)
         ..init()
-        ..run(const Duration(seconds: 58));
+        ..run(const Duration(seconds: 50));
       h
         ..jump(const Duration(seconds: 4))
         ..tick();
+      expect(h.secondsToNextBreak, 30);
+      expect(h.logs.last, startsWith('Break waits after unlock'));
+      h.run(const Duration(seconds: 29));
+      expect(h.state.havingBreak, isFalse);
+      h.run(const Duration(seconds: 2));
       expect(h.state.havingBreak, isTrue);
     });
 
-    test(
-      'A36 a lock longer than R drops the break even with Smart Breaks off',
-      () {
-        final h = EngineHarness(_quick.copyWith(idleResetEnabled: false))
-          ..init()
-          ..run(const Duration(seconds: 7), idle: IdleState.locked);
-        expect(h.state.breakTime, isNull);
-        expect(h.state.idleStart, h.now.subtract(const Duration(seconds: 5)));
-        h.run(const Duration(seconds: 1));
-        expect(h.secondsToNextBreak, _f);
-        expect(h.secondsSinceLastBreak, 0);
-      },
-    );
+    test('idle input (not sent on Android) counts as use', () {
+      final h = EngineHarness(_quick)
+        ..init()
+        ..run(const Duration(seconds: 3), idle: IdleState.idle);
+      expect(h.secondsToNextBreak, 57);
+      expect(h.state.idleStart, isNull);
+    });
 
-    test(
-      'idle input with Smart Breaks on behaves like the desktop idle state',
-      () {
-        final h = EngineHarness(_quick)
-          ..init()
-          ..run(const Duration(seconds: 3), idle: IdleState.idle);
-        expect(h.state.breakTime, isNull);
-        expect(h.state.idleStart, isNotNull);
-      },
-    );
-
-    test('A38 a break due while locked waits for the device to be active', () {
+    test('A38 a break is never shown on the lock screen', () {
       final h = EngineHarness(_quick.copyWith(idleResetLengthSeconds: 30))
         ..init()
-        ..run(const Duration(seconds: 50))
+        ..run(const Duration(seconds: 55))
         ..run(const Duration(seconds: 15), idle: IdleState.locked);
       expect(h.state.havingBreak, isFalse);
-      expect(h.state.breakTime, isNotNull);
+      expect(h.secondsToNextBreak, 5);
       h.run(const Duration(seconds: 1));
-      expect(h.state.havingBreak, isTrue);
+      expect(h.state.havingBreak, isFalse);
+      expect(h.secondsToNextBreak, 30, reason: 'unlock wait');
     });
 
-    test('A39 a backward clock change larger than F resets', () {
+    test('A39 a backward clock change larger than the rest resets', () {
       final h = EngineHarness(_quick)
         ..init()
         ..run(const Duration(seconds: 5));
       h
         ..now = h.now.subtract(const Duration(hours: 1))
         ..tick();
-      expect(h.logs, contains('Break auto-detected via system suspension'));
+      expect(h.logs, contains('Break auto-detected via idle reset'));
+      expect(h.secondsToNextBreak, _f);
     });
   });
 
   group('working hours', () {
-    const officeHours = Settings(breakFrequencySeconds: _f);
+    const officeHours = Settings(
+      breakFrequencySeconds: _f,
+      breakLengthSeconds: 2 * 60,
+      soundType: SoundType.blip,
+      breakSoundVolume: 1,
+      immediatelyStartBreaks: false,
+    );
 
     test('A25 leaving working hours drops the break', () {
       final h = EngineHarness(officeHours, DateTime(2026, 8, 24, 18, 0, 50))

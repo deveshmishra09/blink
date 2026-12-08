@@ -56,3 +56,61 @@ WorkingHoursRange withEnd(WorkingHoursRange range, int toMinutes) =>
     toMinutes <= range.fromMinutes
     ? range
     : WorkingHoursRange(fromMinutes: range.fromMinutes, toMinutes: toMinutes);
+
+/// Whether two ranges share a minute (both ends are inclusive).
+bool rangesOverlap(WorkingHoursRange a, WorkingHoursRange b) =>
+    a.fromMinutes <= b.toMinutes && b.fromMinutes <= a.toMinutes;
+
+/// The first two ranges of [ranges] that overlap, by index; null when
+/// none do. A day may never be saved with an overlap.
+(int, int)? firstOverlap(List<WorkingHoursRange> ranges) {
+  for (var i = 0; i < ranges.length; i++) {
+    for (var j = i + 1; j < ranges.length; j++) {
+      if (rangesOverlap(ranges[i], ranges[j])) return (i, j);
+    }
+  }
+  return null;
+}
+
+/// A new range that overlaps none of [ranges]: up to [length] minutes in
+/// the free time after the last range, else in the longest free stretch,
+/// starting on a 5 minute mark. Null when no stretch of [minimum] minutes
+/// is left in the day.
+WorkingHoursRange? freeRange(
+  List<WorkingHoursRange> ranges, {
+  int length = 60,
+  int minimum = 15,
+}) {
+  if (ranges.isEmpty) return defaultWorkingRange;
+  final sorted = [...ranges]
+    ..sort((a, b) => a.fromMinutes.compareTo(b.fromMinutes));
+  // Free stretches as inclusive (first, last) minutes.
+  final gaps = <(int, int)>[];
+  var next = 0;
+  for (final r in sorted) {
+    if (r.fromMinutes > next) gaps.add((next, r.fromMinutes - 1));
+    if (r.toMinutes + 1 > next) next = r.toMinutes + 1;
+  }
+  if (next <= lastMinuteOfDay) gaps.add((next, lastMinuteOfDay));
+  WorkingHoursRange? fit((int, int) gap) {
+    final from = (gap.$1 + 4) ~/ 5 * 5;
+    final to = from + length > gap.$2 ? gap.$2 : from + length;
+    return to - from >= minimum
+        ? WorkingHoursRange(fromMinutes: from, toMinutes: to)
+        : null;
+  }
+
+  final latest = sorted.map((r) => r.toMinutes).reduce((a, b) => a > b ? a : b);
+  final after = gaps.where((g) => g.$1 > latest);
+  if (after.isNotEmpty) {
+    final r = fit(after.first);
+    if (r != null) return r;
+  }
+  final longest = [...gaps]
+    ..sort((a, b) => (b.$2 - b.$1).compareTo(a.$2 - a.$1));
+  for (final g in longest) {
+    final r = fit(g);
+    if (r != null) return r;
+  }
+  return null;
+}

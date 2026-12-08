@@ -1,4 +1,4 @@
-// T9.2: the v2-final component set in light and dark, with the real Geist
+// T9.2: the v2-final component set in light and dark, with the real Urbanist
 // font. Generated and checked on macOS (`flutter test --tags golden`).
 @Tags(['golden'])
 library;
@@ -132,12 +132,14 @@ Widget _gallery() => Builder(
                   onChanged: (_) {},
                 ),
                 const SizedBox(height: 10),
-                const BlinkValueCard(
-                  label: 'Break every',
-                  value: '28',
-                  unit: 'min',
-                  onMinus: _noop,
-                  onPlus: _noop,
+                const BlinkCard(
+                  child: BlinkValueRow(
+                    label: 'Break every',
+                    value: '28',
+                    unit: 'min',
+                    onMinus: _noop,
+                    onPlus: _noop,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 BlinkList(
@@ -161,11 +163,13 @@ Widget _gallery() => Builder(
                   ],
                 ),
                 const SizedBox(height: 10),
-                BlinkSliderPill(
-                  value: .7,
-                  onChanged: (_) {},
-                  leading: Icon(Icons.brightness_low, color: t.text2),
-                  trailing: Icon(Icons.brightness_high, color: t.text2),
+                BlinkCard(
+                  child: BlinkSlider(
+                    value: .7,
+                    onChanged: (_) {},
+                    leading: Icon(Icons.brightness_low, color: t.text2),
+                    trailing: Icon(Icons.brightness_high, color: t.text2),
+                  ),
                 ),
               ],
             ),
@@ -195,11 +199,11 @@ void _noop() {}
 
 void main() {
   setUpAll(() async {
-    final geist = FontLoader('Geist');
-    for (final w in ['Light', 'Regular', 'Medium']) {
-      geist.addFont(rootBundle.load('assets/fonts/Geist-$w.ttf'));
+    final font = FontLoader('Urbanist');
+    for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold']) {
+      font.addFont(rootBundle.load('assets/fonts/Urbanist-$w.ttf'));
     }
-    await geist.load();
+    await font.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();

@@ -67,13 +67,13 @@ Future<void> pumpOverlay(
 }
 
 void main() {
-  // Real Geist metrics, so layout tests measure what users see.
+  // Real Urbanist metrics, so layout tests measure what users see.
   setUpAll(() async {
-    final geist = FontLoader('Geist');
-    for (final w in ['Light', 'Regular', 'Medium']) {
-      geist.addFont(rootBundle.load('assets/fonts/Geist-$w.ttf'));
+    final font = FontLoader('Urbanist');
+    for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold']) {
+      font.addFont(rootBundle.load('assets/fonts/Urbanist-$w.ttf'));
     }
-    await geist.load();
+    await font.load();
   });
 
   testWidgets('FR-OVL-3 strip grace then countdown, buttons by session', (
@@ -86,7 +86,7 @@ void main() {
       fullScreen: false,
     ));
     await pumpOverlay(tester, bridge, () => now);
-    expect(find.text('Start your break when ready...'), findsOneWidget);
+    expect(find.text('Break when you’re ready'), findsOneWidget);
     expect(find.text('28m since last break'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('Snooze'), findsOneWidget);
@@ -94,7 +94,7 @@ void main() {
 
     now = start.add(const Duration(seconds: 75));
     await tester.pump(const Duration(milliseconds: 60));
-    expect(find.text('Break starting in 45s...'), findsOneWidget);
+    expect(find.text('Break in 45 s'), findsOneWidget);
 
     await tester.tap(find.text('Snooze'));
     expect(bridge.pressed, [OverlayButton.snooze]);
@@ -197,10 +197,11 @@ void main() {
     expect((c.b * 255).round(), (0x85 * 0.3).round());
   });
 
-  testWidgets('phone strip window fits the actions under the text', (
+  testWidgets('the reminder card fits its window, actions under the text', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(370 * 3, 136 * 3);
+    // Status bar 24 + gap 10 + card 136 + shadow 28 (OverlayController).
+    tester.view.physicalSize = const Size(392 * 3, 214 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final bridge = FakeOverlayBridge((
@@ -210,10 +211,73 @@ void main() {
     ));
     await pumpOverlay(tester, bridge, () => start);
     expect(tester.takeException(), isNull);
-    final heading = tester.getTopLeft(
-      find.text('Start your break when ready...'),
-    );
+    final heading = tester.getTopLeft(find.text('Break when you’re ready'));
     final button = tester.getTopLeft(find.text('Start'));
     expect(button.dy, greaterThan(heading.dy));
+    await tester.pump(const Duration(seconds: 2));
+    final skip = tester.getRect(find.text('Skip'));
+    expect(skip.bottom, lessThan(214));
+    expect(skip.right, lessThan(392));
+    // Taps on the card itself do nothing; only the buttons act.
+    await tester.tap(find.text('Break when you’re ready'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Skip'), findsOneWidget);
+    expect(bridge.pressed, isEmpty);
+  });
+
+  group('long words never push the time or the slider away', () {
+    final words = Settings.defaults.copyWith(
+      breakTitle:
+          'Time for a longer break, away from every screen nearby. ' * 3,
+      breakMessage: List.filled(
+        40,
+        'Rest your eyes. Stretch your legs.',
+      ).join('\n'),
+    );
+    void inView(WidgetTester tester, Finder f, Size screen) {
+      expect(f, findsOneWidget);
+      final r = tester.getRect(f);
+      expect(r.top >= 0 && r.bottom <= screen.height, isTrue, reason: '$r');
+      expect(r.left >= 0 && r.right <= screen.width, isTrue, reason: '$r');
+    }
+
+    for (final (w, h, scale) in [
+      (732.0, 360.0, 1.0),
+      (915.0, 412.0, 1.0),
+      (732.0, 360.0, 1.3),
+      (360.0, 640.0, 1.0),
+      (412.0, 915.0, 1.0),
+      (360.0, 640.0, 1.3),
+    ]) {
+      testWidgets('${w.toInt()} x ${h.toInt()}, text x$scale', (tester) async {
+        tester.view.devicePixelRatio = 2.625;
+        tester.view.physicalSize = Size(w * 2.625, h * 2.625);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final now = start.add(const Duration(seconds: 30));
+        final bridge = FakeOverlayBridge((
+          session: breaking(),
+          settings: words,
+          fullScreen: true,
+        ));
+        await pumpOverlay(tester, bridge, () => now);
+        await tester.pump(const Duration(seconds: 2));
+        expect(tester.takeException(), isNull);
+        final screen = Size(w, h);
+        final landscape = w > h;
+        inView(tester, find.byType(SlideToEnd), screen);
+        inView(tester, find.text('01:30'), screen);
+        if (landscape) inView(tester, find.text('01:30 left'), screen);
+        // The words scroll; everything else stays where it was.
+        final scroller = find.byType(BreakWords);
+        expect(scroller, findsOneWidget);
+        final slider = tester.getRect(find.byType(SlideToEnd));
+        await tester.drag(scroller, const Offset(0, -400));
+        await tester.pump();
+        expect(tester.getRect(find.byType(SlideToEnd)), slider);
+        if (landscape) inView(tester, find.text('01:30 left'), screen);
+      });
+    }
   });
 }

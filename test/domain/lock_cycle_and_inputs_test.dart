@@ -12,31 +12,21 @@ const _quick = Settings(
   breakFrequencySeconds: 60,
   idleResetLengthSeconds: 5,
   idleResetNotification: true,
+  immediatelyStartBreaks: false,
 );
 
 void main() {
-  group('A37 locked longer than one interval (branch 4b, E9)', () {
-    test('unlocking right after the cycle restarts: plain reschedule', () {
+  group('A37 locked for longer than one interval', () {
+    test('the count pauses, then restarts once on unlock with notice', () {
       final h = EngineHarness(_quick)
         ..init()
-        ..run(const Duration(seconds: 63), idle: IdleState.locked);
-      // t+62: lock longer than F clears idleStart and lockStart (4b);
-      // t+63: the first locked sample re-arms the schedule without a reset.
-      expect(h.state.idleStart, isNull);
-      expect(h.state.breakTime, isNotNull);
-      h.run(const Duration(seconds: 1));
-      expect(h.secondsSinceLastBreak, 64, reason: 'no idle reset');
-      expect(h.all<ShowIdleNotification>(), isEmpty);
-    });
-
-    test('unlocking later in the cycle: idle reset with notice', () {
-      final h = EngineHarness(_quick)
-        ..init()
+        ..run(const Duration(seconds: 1))
         ..run(const Duration(seconds: 70), idle: IdleState.locked);
-      expect(h.state.breakTime, isNull);
-      expect(h.state.idleStart, isNotNull);
+      expect(h.secondsToNextBreak, 59, reason: 'paused');
+      expect(h.state.havingBreak, isFalse);
       h.run(const Duration(seconds: 1));
       expect(h.secondsSinceLastBreak, 0);
+      expect(h.secondsToNextBreak, 60);
       expect(h.all<ShowIdleNotification>(), hasLength(1));
     });
   });
@@ -104,7 +94,8 @@ void main() {
         isFalse,
       );
       expect(Settings.defaults.hashCode, const Settings().hashCode);
-      expect(SoundType.scifi.fileStem, 'scifi');
+      expect(SoundType.nudge.fileStem, 'nudge');
+      expect(SoundType.fromWire('DRIFT'), SoundType.nudge);
       expect(
         Settings.defaults.copyWith(trayTextEnabled: false).trayTextEnabled,
         isFalse,

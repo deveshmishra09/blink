@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the licence page lists Blink, BreakTimer, and Geist', () async {
+  test('the licence page lists Blink, BreakTimer, and Urbanist', () async {
     registerLicenses();
     final entries = await LicenseRegistry.licenses.toList();
     final packages = {for (final e in entries) ...e.packages};
-    expect(packages, containsAll(['Blink', 'BreakTimer', 'Geist']));
+    expect(packages, containsAll(['Blink', 'BreakTimer', 'Urbanist']));
     final blink = entries.firstWhere((e) => e.packages.contains('Blink'));
     final text = blink.paragraphs.map((p) => p.text).join('\n');
     expect(text, contains('Thomas James Watson'));

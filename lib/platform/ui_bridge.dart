@@ -36,6 +36,9 @@ abstract interface class UiBridge {
   Future<void> disableBreaks(int? minutes);
   Future<void> disableRestOfDay();
   Future<void> previewSound(SoundType type, double volume);
+
+  /// Stops a sound that is previewing.
+  Future<void> stopPreview();
   Future<void> quit();
   Future<Permissions> permissions();
   Future<bool> requestNotifications();
@@ -126,6 +129,11 @@ final class PigeonUiBridge implements UiBridge, p.UiEvents {
   @override
   Future<void> previewSound(SoundType type, double volume) =>
       _engine.previewSound(type.wire, volume);
+
+  /// Playing "no sound" stops the one that plays (SoundPlayer stops the
+  /// last sound before it looks for the next).
+  @override
+  Future<void> stopPreview() => _engine.previewSound(SoundType.none.wire, 0);
 
   @override
   Future<void> quit() => _engine.quit();

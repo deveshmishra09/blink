@@ -6,6 +6,7 @@ import 'package:blink/platform/ui_bridge.dart';
 import 'package:blink/presentation/app.dart';
 import 'package:blink/presentation/providers.dart';
 import 'package:blink/presentation/theme.dart';
+import 'package:blink/presentation/widgets/toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +86,9 @@ final class FakeBridge implements UiBridge {
       calls.add('preview ${type.wire} $volume');
 
   @override
+  Future<void> stopPreview() async => calls.add('stop preview');
+
+  @override
   Future<void> quit() async => calls.add('quit');
 
   @override
@@ -161,7 +165,11 @@ Future<void> pumpWith(
       retry: (_, _) => null,
       child: child == null
           ? const BlinkApp()
-          : MaterialApp(theme: blinkTheme(Brightness.light), home: child),
+          : MaterialApp(
+              theme: blinkTheme(Brightness.light),
+              builder: (context, child) => BlinkToastHost.over(child!),
+              home: child,
+            ),
     ),
   );
   await tester.pumpAndSettle();

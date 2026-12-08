@@ -82,14 +82,19 @@ String hhmm(int minutes) =>
 String clockTime(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+/// Sounds in the order Look lists them (None is the Sound switch).
 const Map<SoundType, String> soundLabels = {
   SoundType.none: 'None',
-  SoundType.gong: 'Gong',
+  SoundType.nudge: 'Nudge',
+  SoundType.pop: 'Pop',
+  SoundType.chime: 'Chime',
   SoundType.blip: 'Blip',
-  SoundType.bloop: 'Bloop',
-  SoundType.ping: 'Ping',
-  SoundType.scifi: 'Sci-fi',
+  SoundType.gong: 'Gong',
 };
+
+/// The sound the Sound switch (Look) and the mute button (Home) bring
+/// back; follows the last sound picked while the app runs.
+SoundType lastSound = Settings.defaults.soundType;
 
 /// "39 min", "1 h 5 min": how long something lasts, for titles.
 String minutesLabel(Duration d) {

@@ -20,20 +20,45 @@ void main() {
       ),
     );
     await pumpWith(tester, bridge);
-    expect(find.text('Breaks that fit your day'), findsOneWidget);
+    expect(find.text('Meet Blink'), findsOneWidget);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    expect(find.text('Allow notifications'), findsOneWidget);
-    await tester.tap(find.text('Allow'));
+    // The rhythm: a sample hour drawn with the user's choices.
+    expect(find.text('Your break rhythm'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 1 of 3 · Rhythm'), findsOneWidget);
+    expect(find.text('1 break'), findsOneWidget);
+    await tester.tap(find.text('Scroll'));
     await tester.pumpAndSettle();
-    expect(find.text('Appear over other apps'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    expect(find.text('2 breaks'), findsOneWidget);
+    // A longer interval: 25 min of 48 leaves room for one break only.
+    var taps = 0;
+    while (bridge.saved.breakFrequencySeconds < 25 * 60 && taps++ < 10) {
+      await tester.tap(find.bySemanticsLabel('Increase Break every'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('1 break'), findsOneWidget);
+    while (bridge.saved.breakFrequencySeconds > 20 * 60) {
+      await tester.tap(find.bySemanticsLabel('Decrease Break every'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('A few permissions'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 2 of 3 · Permissions'), findsOneWidget);
+    expect(find.text('Appear on top'), findsOneWidget);
+    expect(find.textContaining('Ultra battery saver'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Allow Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('You are set'), findsOneWidget);
-    expect(find.textContaining('Ultra battery saver'), findsOneWidget);
+    expect(find.textContaining('after 20 min on your phone'), findsOneWidget);
     await tester.tap(find.text('Start using Blink'));
     await tester.pumpAndSettle();
-    expect(bridge.calls, ['requestNotifications', 'setAppInitialized']);
+    expect(bridge.calls.where((c) => c != 'save'), [
+      'requestNotifications',
+      'setAppInitialized',
+    ]);
     expect(find.text('Next break in 25 minutes'), findsOneWidget);
   });
 
@@ -92,18 +117,20 @@ void main() {
         havingBreak: false,
         canStartBreakNow: true,
         nextBreakAt: now.add(const Duration(minutes: 13, seconds: 30)),
-        breakFrequencySeconds: 28 * 60,
+        breakFrequencySeconds: 20 * 60,
       ),
     );
     await pumpWith(tester, bridge);
     expect(find.textContaining('Next break at'), findsOneWidget);
-    expect(find.text('28 min'), findsOneWidget);
-    for (final t in ['Breaks', 'Working hours', 'Smart breaks', 'Sound']) {
+    expect(find.text('20 min'), findsOneWidget);
+    for (final t in ['Breaks', 'Working hours']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    // v5 Home keeps two tiles; Screen time and Sound live in their tabs.
+    expect(find.text('Screen time'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Longer interval'));
     await tester.pumpAndSettle();
-    expect(bridge.saved.breakFrequencySeconds, 29 * 60);
+    expect(bridge.saved.breakFrequencySeconds, 21 * 60);
     await tester.tap(find.text('Start break now'));
     expect(bridge.calls.last, 'startBreakNow');
     await tester.tap(find.bySemanticsLabel('Mute break sound'));
@@ -136,7 +163,7 @@ void main() {
     );
   });
 
-  testWidgets('FR-UI-4 Home notes a missing overlay permission', (
+  testWidgets('FR-UI-4 Home asks for a missing overlay permission', (
     tester,
   ) async {
     final bridge = FakeBridge(
@@ -148,11 +175,10 @@ void main() {
       ),
     );
     await pumpWith(tester, bridge);
-    expect(
-      find.text('Popup breaks need permission to appear over other apps.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Fix'));
+    // The fix takes the action's place: no Start break now until allowed.
+    expect(find.text('Allow Appear on top'), findsOneWidget);
+    expect(find.text('Start break now'), findsNothing);
+    await tester.tap(find.text('Allow Appear on top'));
     expect(bridge.calls, ['openOverlaySettings']);
   });
 
@@ -163,7 +189,7 @@ void main() {
     expect(find.text('Break every'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Look'));
     await tester.pumpAndSettle();
-    expect(find.text('Colours'), findsOneWidget);
+    expect(find.text('COLOURS'), findsOneWidget);
     await openAbout(tester);
     await tester.tap(find.bySemanticsLabel('Home'));
     await tester.pumpAndSettle();
@@ -203,6 +229,11 @@ void main() {
     await tester.tap(find.text('Import settings'));
     await tester.pumpAndSettle();
     expect(find.text('Settings imported'), findsOneWidget);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Export settings')),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Export settings'));
     await tester.pumpAndSettle();
     await Scrollable.ensureVisible(
@@ -247,10 +278,10 @@ void main() {
   testWidgets('D08 Back does not dismiss onboarding', (tester) async {
     final bridge = FakeBridge(initialized: false);
     await pumpWith(tester, bridge);
-    expect(find.text('Breaks that fit your day'), findsOneWidget);
+    expect(find.text('Meet Blink'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Breaks that fit your day'), findsOneWidget);
+    expect(find.text('Meet Blink'), findsOneWidget);
     expect(bridge.calls, isNot(contains('setAppInitialized')));
   });
   testWidgets('landscape: the tab bar stands as a rail, Home in two panes', (
@@ -266,7 +297,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
-    expect(find.text('Highlight'), findsOneWidget);
+    expect(find.text('Highlight', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

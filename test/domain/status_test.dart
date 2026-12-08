@@ -102,7 +102,7 @@ void main() {
       now,
     );
     expect(counting.nextBreakAt, now.add(const Duration(minutes: 13)));
-    expect(counting.breakFrequencySeconds, 28 * 60);
+    expect(counting.breakFrequencySeconds, 20 * 60);
     expect(counting.outsideWorkingHours, isFalse);
 
     final end = now.add(const Duration(minutes: 39));

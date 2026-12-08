@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
 import '../../platform/ui_bridge.dart' show Permissions;
+import '../../vendor/portal_labs/disclosure_switch/disclosure_switch.dart';
 import '../about/about_screen.dart';
 import '../edit.dart';
 import '../providers.dart';
@@ -18,21 +19,27 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   Future<void> _quit(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Quit Blink?'),
-        content: const Text(
-          'Breaks stop until you open Blink again or restart your device.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+    final confirmed = await showBlinkSheet<bool>(
+      context,
+      title: 'Quit Blink?',
+      message: 'Breaks stop until you open Blink or restart the phone.',
+      builder: (context) => Row(
+        children: [
+          Expanded(
+            child: BlinkActionPill(
+              label: 'Cancel',
+              icon: Icons.close,
+              quiet: true,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Quit'),
+          const SizedBox(width: 8),
+          Expanded(
+            child: BlinkActionPill(
+              label: 'Quit',
+              icon: Icons.power_settings_new,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
           ),
         ],
       ),
@@ -46,61 +53,48 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(savedSettingsProvider).value;
     if (d == null) return const Scaffold();
-    final t = context.tokens;
     final p = ref.watch(permissionsProvider).value;
-    final immediate = d.immediatelyStartBreaks;
     final popup = d.notificationType == NotificationType.popup;
     void edit(Settings Function(Settings) f) => ref.editSettings(f);
     final missing = p == null ? 0 : missingPermissions(p, d);
+    final hiName = _name(d.highlightColor);
     return BlinkPage(
       title: 'Settings',
       root: true,
       children: [
+        _WarnFirst(
+          settings: d,
+          onWarn: popup
+              ? (v) => edit((s) => s.copyWith(immediatelyStartBreaks: !v))
+              : null,
+          snooze: BlinkListRow(
+            icon: Icons.snooze,
+            title: 'Snooze',
+            subtitle: snoozeLabel(d),
+            onTap: () => pushPage(context, const SnoozePage()),
+            trailing: BlinkToggle(
+              value: d.postponeBreakEnabled,
+              semanticLabel: 'Snooze',
+              onChanged: (v) =>
+                  edit((s) => s.copyWith(postponeBreakEnabled: v)),
+            ),
+          ),
+          skip: BlinkListRow(
+            icon: Icons.skip_next,
+            title: 'Skip',
+            subtitle: 'Without rescheduling',
+            trailing: BlinkToggle(
+              value: d.skipBreakEnabled,
+              semanticLabel: 'Skip',
+              onChanged: (v) => edit((s) => s.copyWith(skipBreakEnabled: v)),
+            ),
+          ),
+        ),
         BlinkList(
           children: [
             BlinkListRow(
-              icon: Icons.snooze,
-              title: 'Snooze',
-              subtitle: snoozeLabel(d),
-              enabled: !immediate,
-              onTap: () => pushPage(context, const SnoozePage()),
-              trailing: BlinkToggle(
-                value: d.postponeBreakEnabled && !immediate,
-                semanticLabel: 'Snooze',
-                onChanged: immediate
-                    ? null
-                    : (v) => edit((s) => s.copyWith(postponeBreakEnabled: v)),
-              ),
-            ),
-            BlinkListRow(
-              icon: Icons.skip_next_outlined,
-              title: 'Skip',
-              subtitle: 'Without rescheduling',
-              enabled: !immediate,
-              trailing: BlinkToggle(
-                value: d.skipBreakEnabled && !immediate,
-                semanticLabel: 'Skip',
-                onChanged: immediate
-                    ? null
-                    : (v) => edit((s) => s.copyWith(skipBreakEnabled: v)),
-              ),
-            ),
-            BlinkListRow(
-              icon: Icons.bolt_outlined,
-              title: 'Immediately start breaks',
-              subtitle: 'No reminder first',
-              enabled: popup,
-              trailing: BlinkToggle(
-                value: immediate,
-                semanticLabel: 'Immediately start breaks',
-                onChanged: popup
-                    ? (v) => edit((s) => s.copyWith(immediatelyStartBreaks: v))
-                    : null,
-              ),
-            ),
-            BlinkListRow(
-              icon: Icons.visibility_outlined,
-              title: 'Allow ending break early',
+              icon: Icons.visibility,
+              title: 'End breaks early',
               subtitle: 'Slide to end',
               trailing: BlinkToggle(
                 value: d.endBreakEnabled,
@@ -109,63 +103,60 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             BlinkListRow(
-              icon: Icons.dark_mode,
-              title: 'Smart breaks',
+              icon: Icons.smartphone,
+              title: 'Screen time',
               subtitle: d.idleResetEnabled
-                  ? 'After ${durationLabel(d.idleResetLengthSeconds)} away'
-                  : 'Off',
-              onTap: () => pushPage(context, const SmartBreaksPage()),
+                  ? 'Rest after ${durationLabel(d.idleResetLengthSeconds)}'
+                  : 'Only pauses while away',
+              onTap: () => pushPage(context, const ScreenTimePage()),
             ),
           ],
         ),
-        BlinkCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Highlight',
-                style: BlinkType.label.copyWith(color: t.text1),
-              ),
-              Text(
-                'Colours the dial, progress and anything that is on',
-                style: BlinkType.caption.copyWith(color: t.text2),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        const BlinkSection('Appearance'),
+        BlinkList(
+          children: [
+            BlinkListRow(
+              icon: Icons.brush,
+              title: 'Highlight',
+              subtitle: hiName,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final h in HighlightColor.values)
+                  for (final (i, h) in HighlightColor.values.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
                     _HighlightCircle(
                       highlight: h,
                       selected: d.highlightColor == h,
                       onTap: () => edit((s) => s.copyWith(highlightColor: h)),
                     ),
+                  ],
                 ],
               ),
-            ],
-          ),
-        ),
-        BlinkCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Theme', style: BlinkType.label.copyWith(color: t.text1)),
-              Text(
-                'Light, dark, or as your phone is set',
-                style: BlinkType.caption.copyWith(color: t.text2),
-              ),
-              const SizedBox(height: 12),
-              BlinkSegmented<AppTheme>(
+            ),
+            BlinkListRow(
+              icon: Icons.light_mode,
+              title: 'Theme',
+              subtitle: switch (d.appTheme) {
+                AppTheme.light => 'Light',
+                AppTheme.device => 'Device',
+                AppTheme.dark => 'Dark',
+              },
+              trailing: BlinkSegmented<AppTheme>(
                 options: const [
                   (AppTheme.light, 'Light'),
                   (AppTheme.device, 'Device'),
                   (AppTheme.dark, 'Dark'),
                 ],
+                icons: const [
+                  Icons.light_mode,
+                  Icons.smartphone,
+                  Icons.dark_mode,
+                ],
                 value: d.appTheme,
                 onChanged: (v) => edit((s) => s.copyWith(appTheme: v)),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const BlinkSection('Phone'),
         BlinkList(
@@ -186,7 +177,7 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => pushPage(context, const StatusTextPage()),
             ),
             BlinkListRow(
-              icon: Icons.layers_outlined,
+              icon: Icons.layers,
               title: 'Permissions',
               onTap: () => pushPage(context, const PermissionsPage()),
               trailing: p == null
@@ -200,15 +191,15 @@ class SettingsScreen extends ConsumerWidget {
         BlinkList(
           children: [
             BlinkListRow(
-              icon: Icons.info_outline,
+              icon: Icons.info,
               title: 'About Blink',
-              subtitle: 'Import, export, logs, licences',
+              subtitle: 'Version, licences, logs',
               onTap: () => pushPage(context, const AboutScreen()),
             ),
             BlinkListRow(
               icon: Icons.logout,
               title: 'Quit',
-              subtitle: 'Stop Blink until you open it again',
+              subtitle: 'Stop until you open it',
               onTap: () => _quit(context, ref),
             ),
           ],
@@ -217,6 +208,76 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 }
+
+/// "Warn before breaks", the disclosure over Snooze and Skip. On, a break
+/// is announced first (the strip, or the notification) and can be snoozed
+/// or skipped from there; off, it begins at once and there is nothing to
+/// snooze or skip. Notification breaks always announce themselves, so the
+/// switch is locked on for them.
+class _WarnFirst extends StatelessWidget {
+  const _WarnFirst({
+    required this.settings,
+    required this.onWarn,
+    required this.snooze,
+    required this.skip,
+  });
+
+  final Settings settings;
+  final ValueChanged<bool>? onWarn;
+  final Widget snooze;
+  final Widget skip;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final warn = !settings.immediatelyStartBreaks || onWarn == null;
+    return BlinkCard(
+      padding: EdgeInsets.zero,
+      child: DisclosureSwitch(
+        title: 'Warn before breaks',
+        subtitle: onWarn == null
+            ? 'Notifications always warn'
+            : warn
+            ? 'Snooze or skip it first'
+            : 'Breaks begin at once',
+        value: warn,
+        onChanged: onWarn,
+        icon: SizedBox(
+          width: 22,
+          height: 22,
+          child: Icon(Icons.notifications_active, size: 20, color: t.text1),
+        ),
+        toggle: BlinkToggle(
+          value: warn,
+          semanticLabel: 'Warn before breaks',
+          onChanged: onWarn,
+        ),
+        headerColor: t.tileBg,
+        radius: BlinkRadii.inner - 3,
+        inset: 2,
+        headerPadding: const EdgeInsets.symmetric(
+          horizontal: BlinkSpace.inset - 2,
+          vertical: 12,
+        ),
+        revealedPadding: const EdgeInsets.symmetric(
+          horizontal: BlinkSpace.inset,
+        ),
+        titleStyle: BlinkType.label.copyWith(color: t.text1),
+        subtitleStyle: BlinkType.sub.copyWith(color: t.text2),
+        revealedChild: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            snooze,
+            Divider(height: 1, thickness: 1, color: t.divider),
+            skip,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _name(HighlightColor h) => h.name[0].toUpperCase() + h.name.substring(1);
 
 const Map<TrayTextMode, String> _trayLabels = {
   TrayTextMode.timeToNextBreak: 'Time to next break',
@@ -251,40 +312,32 @@ class _HighlightCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final name = highlight.name[0].toUpperCase() + highlight.name.substring(1);
     return Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
       button: true,
-      label: name,
+      label: _name(highlight),
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: 64,
-          height: 64,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? t.text1 : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Container(
-            alignment: Alignment.center,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: 22,
+            height: 22,
             decoration: BoxDecoration(
               color: Color(highlight.argb),
               shape: BoxShape.circle,
-            ),
-            child: Text(
-              name,
-              style: BlinkType.label.copyWith(
-                fontSize: 11,
-                color: Color(highlight.onArgb),
-              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(color: t.text1, spreadRadius: 4),
+                      BoxShadow(color: t.card, spreadRadius: 2),
+                    ]
+                  : const [],
             ),
           ),
         ),
@@ -293,7 +346,7 @@ class _HighlightCircle extends StatelessWidget {
   }
 }
 
-/// A card with a label, sub-line and a toggle.
+/// One row in a card: a label, sub-line and a toggle.
 class ToggleCard extends StatelessWidget {
   const ToggleCard({
     super.key,
@@ -309,32 +362,23 @@ class ToggleCard extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return BlinkCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: BlinkType.label.copyWith(color: t.text1)),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: BlinkType.caption.copyWith(color: t.text2),
-                  ),
-              ],
-            ),
-          ),
-          BlinkToggle(value: value, onChanged: onChanged, semanticLabel: title),
-        ],
+  Widget build(BuildContext context) => BlinkList(
+    children: [
+      BlinkListRow(
+        title: title,
+        subtitle: subtitle,
+        enabled: onChanged != null,
+        trailing: BlinkToggle(
+          value: value,
+          onChanged: onChanged,
+          semanticLabel: title,
+        ),
       ),
-    );
-  }
+    ],
+  );
 }
 
-/// A duration as a setpoint card with − / + and the wheel on tap.
+/// A duration as a setpoint row with − / + and the wheel on tap.
 class DurationCard extends ConsumerWidget {
   const DurationCard({
     super.key,
@@ -352,21 +396,24 @@ class DurationCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (v, unit) = durationParts(seconds);
-    return BlinkValueCard(
-      label: label,
-      value: v,
-      unit: unit,
-      enabled: enabled,
-      onMinus: () => ref.editSettings((s) => set(s, durationStep(seconds, -1))),
-      onPlus: () => ref.editSettings((s) => set(s, durationStep(seconds, 1))),
-      onTapValue: () async {
-        final picked = await showDurationWheel(
-          context,
-          title: label,
-          seconds: seconds,
-        );
-        if (picked != null) await ref.editSettings((s) => set(s, picked));
-      },
+    return BlinkCard(
+      child: BlinkValueRow(
+        label: label,
+        value: v,
+        unit: unit,
+        enabled: enabled,
+        onMinus: () =>
+            ref.editSettings((s) => set(s, durationStep(seconds, -1))),
+        onPlus: () => ref.editSettings((s) => set(s, durationStep(seconds, 1))),
+        onTapValue: () async {
+          final picked = await showDurationWheel(
+            context,
+            title: label,
+            seconds: seconds,
+          );
+          if (picked != null) await ref.editSettings((s) => set(s, picked));
+        },
+      ),
     );
   }
 }
@@ -403,12 +450,14 @@ class SnoozePage extends ConsumerWidget {
         Opacity(
           opacity: on ? 1 : .45,
           child: BlinkCard(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Limit', style: BlinkType.label.copyWith(color: t.text1)),
                 const SizedBox(height: 10),
                 BlinkSegmented<int>(
+                  expand: true,
                   options: [
                     for (var i = 1; i <= 5; i++) (i, '$i'),
                     (0, 'No limit'),
@@ -429,43 +478,59 @@ class SnoozePage extends ConsumerWidget {
   }
 }
 
-class SmartBreaksPage extends ConsumerWidget {
-  const SmartBreaksPage({super.key});
+/// How Blink counts: only screen time. Time away pauses the countdown; a
+/// long enough rest restarts it.
+class ScreenTimePage extends ConsumerWidget {
+  const ScreenTimePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(savedSettingsProvider).value!;
-    final on = d.idleResetEnabled;
+    final t = context.tokens;
+    final resets = d.idleResetEnabled;
+    Widget note(String text, {double top = 0}) => Padding(
+      padding: EdgeInsets.fromLTRB(4, top, 4, 0),
+      child: Text(text, style: BlinkType.sub.copyWith(color: t.text2)),
+    );
     return BlinkPage(
-      title: 'Smart breaks',
+      title: 'Screen time',
       back: true,
       children: [
-        ToggleCard(
-          title: 'Smart breaks',
-          subtitle:
-              'Automatically detect natural breaks (screen off or locked) '
-              'and reset the break timer.',
-          value: on,
-          onChanged: (v) =>
-              ref.editSettings((s) => s.copyWith(idleResetEnabled: v)),
+        note(
+          'Blink counts only while your phone is unlocked and in use. '
+          'Locked time never counts, and a long enough rest starts the '
+          'count again.',
         ),
         DurationCard(
-          label: 'Minimum idle time',
+          label: 'Away this long counts as a rest',
           seconds: d.idleResetLengthSeconds,
-          enabled: on,
+          enabled: resets,
           set: (s, v) => s.copyWith(idleResetLengthSeconds: v),
         ),
+        ToggleCard(
+          title: 'Never reset',
+          subtitle: 'Only pause while away',
+          value: !resets,
+          onChanged: (v) =>
+              ref.editSettings((s) => s.copyWith(idleResetEnabled: !v)),
+        ),
         Opacity(
-          opacity: on ? 1 : .45,
+          opacity: resets ? 1 : .45,
           child: ToggleCard(
-            title: 'Show notification when break automatically detected',
+            title: 'Notify on rest',
+            subtitle: 'Rested: count restarted',
             value: d.idleResetNotification,
-            onChanged: on
+            onChanged: resets
                 ? (v) => ref.editSettings(
                     (s) => s.copyWith(idleResetNotification: v),
                   )
                 : null,
           ),
+        ),
+        note(
+          'Calls are never interrupted: a break waits for the call to end. '
+          'After you unlock, a break that is due waits 30 s.',
+          top: 4,
         ),
       ],
     );
@@ -484,9 +549,7 @@ class StatusTextPage extends ConsumerWidget {
       children: [
         ToggleCard(
           title: 'Status text',
-          subtitle:
-              'Show timing information in the status notification and '
-              'Quick Settings tile.',
+          subtitle: 'In the status notification and tile',
           value: d.trayTextEnabled,
           onChanged: (v) =>
               ref.editSettings((s) => s.copyWith(trayTextEnabled: v)),
@@ -494,7 +557,11 @@ class StatusTextPage extends ConsumerWidget {
         Opacity(
           opacity: d.trayTextEnabled ? 1 : .45,
           child: BlinkSegmented<TrayTextMode>(
-            options: [for (final e in _trayLabels.entries) (e.key, e.value)],
+            expand: true,
+            options: const [
+              (TrayTextMode.timeToNextBreak, 'To next break'),
+              (TrayTextMode.timeSinceLastBreak, 'Since last break'),
+            ],
             value: d.trayTextMode,
             onChanged: d.trayTextEnabled
                 ? (v) => ref.editSettings((s) => s.copyWith(trayTextMode: v))
@@ -519,13 +586,9 @@ class PermissionsPage extends ConsumerWidget {
     final t = context.tokens;
     Widget state(bool granted, VoidCallback fix, String label) => granted
         ? const BlinkTag('Allowed')
-        : BlinkCircleButton(
-            icon: Icons.arrow_forward,
-            label: 'Fix $label',
-            style: BlinkCircleStyle.solid,
-            size: 36,
-            iconSize: 18,
-            onPressed: fix,
+        : Semantics(
+            label: 'Allow $label',
+            child: BlinkChip(label: 'Allow', solid: true, onTap: fix),
           );
     return BlinkPage(
       title: 'Permissions',
@@ -536,9 +599,9 @@ class PermissionsPage extends ConsumerWidget {
             children: [
               if (p.notificationsRequired)
                 BlinkListRow(
-                  icon: Icons.notifications_none,
+                  icon: Icons.notifications,
                   title: 'Notifications',
-                  subtitle: 'Status and break reminders',
+                  subtitle: 'Status and reminders',
                   trailing: state(
                     p.notifications,
                     bridge.openNotificationSettings,
@@ -546,10 +609,10 @@ class PermissionsPage extends ConsumerWidget {
                   ),
                 ),
               BlinkListRow(
-                icon: Icons.layers_outlined,
-                title: 'Appear over other apps',
+                icon: Icons.layers,
+                title: 'Appear on top',
                 subtitle: d.notificationType == NotificationType.popup
-                    ? 'Without it, breaks come as notifications'
+                    ? 'For popup breaks'
                     : 'Needed for popup breaks',
                 trailing: state(
                   p.overlay,
@@ -559,8 +622,8 @@ class PermissionsPage extends ConsumerWidget {
               ),
               BlinkListRow(
                 icon: Icons.battery_full,
-                title: 'Unrestricted battery',
-                subtitle: 'Lets Blink restart itself',
+                title: 'Battery',
+                subtitle: 'Lets Blink restart',
                 trailing: state(
                   p.batteryExempt,
                   bridge.openBatterySettings,
@@ -570,6 +633,7 @@ class PermissionsPage extends ConsumerWidget {
             ],
           ),
         BlinkCard(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

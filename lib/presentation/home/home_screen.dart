@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/settings.dart';
 import '../../domain/status.dart';
+import '../../platform/ui_bridge.dart' show Permissions, UiBridge;
 import '../edit.dart';
 import '../layout.dart';
 import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
+import '../widgets/mascot.dart';
 
 /// Home, layout A5 of v2-final (PRD FR-UI-10): header, title, the arc with
 /// the interval under it, the main action and four cards.
@@ -23,7 +25,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _tick;
-  SoundType _lastSound = SoundType.gong;
 
   @override
   void initState() {
@@ -44,8 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final choice = await showBlinkSheet<int>(
       context,
       title: 'Disable breaks',
-      message:
-          'Blink keeps running and turns breaks back on when the time is up.',
+      message: 'Blink turns them back on when the time is up.',
       builder: (context) {
         Widget opt(String v, String unit, int result) => BlinkOptionTile(
           value: v,
@@ -53,12 +53,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onTap: () => Navigator.of(context).pop(result),
         );
         return GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: MediaQuery.sizeOf(context).width > 520 ? 3 : 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          mainAxisExtent: 74,
+          mainAxisExtent: 66,
           children: [
             opt('30', 'minutes', 30),
             opt('1', 'hour', 60),
@@ -83,10 +83,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _toggleSound(Settings s) {
-    if (s.soundType != SoundType.none) _lastSound = s.soundType;
+    if (s.soundType != SoundType.none) lastSound = s.soundType;
     ref.editSettings(
       (d) => d.copyWith(
-        soundType: d.soundType == SoundType.none ? _lastSound : SoundType.none,
+        soundType: d.soundType == SoundType.none ? lastSound : SoundType.none,
       ),
     );
   }
@@ -97,65 +97,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final settings = ref.watch(savedSettingsProvider).value;
     final t = context.tokens;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: switch ((status, settings)) {
-          (AsyncData(value: final s), final Settings d) => _body(s, d),
-          (AsyncError(:final error), _) => Center(
-            child: Text(
-              'Blink is not running: $error',
-              style: BlinkType.body.copyWith(color: t.text2),
-            ),
+      body: switch ((status, settings)) {
+        (AsyncData(value: final s), final Settings d) => _body(s, d),
+        (AsyncError(:final error), _) => Center(
+          child: Text(
+            'Blink is not running: $error',
+            style: BlinkType.body.copyWith(color: t.text2),
           ),
-          _ => const Center(child: CircularProgressIndicator()),
-        },
-      ),
+        ),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
     );
   }
 
   Widget _body(Status s, Settings d) {
-    final t = context.tokens;
     final bridge = ref.read(uiBridgeProvider);
     final now = ref.read(clockProvider)();
     final view = HomeView.of(s, d, now);
     final muted = d.soundType == SoundType.none;
+    final insets = pageInsets(context);
+    final top = MediaQuery.paddingOf(context).top;
     return Column(
       children: [
-        SizedBox(
-          height: 60,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                if (s.breaksEnabled)
-                  BlinkCircleButton(
+        Padding(
+          padding: EdgeInsets.fromLTRB(insets.left, top, insets.right, 0),
+          // Landscape has no height for a title line under the bar: the
+          // status takes the bar's title instead (spoken as it changes).
+          child: BlinkTopBar(
+            title: context.layoutClass == LayoutClass.landscape
+                ? view.title
+                : 'Blink',
+            leading: s.breaksEnabled
+                ? BlinkCircleButton(
                     icon: Icons.pause,
                     label: 'Disable breaks',
                     onPressed: _disable,
                   )
-                else
-                  BlinkCircleButton(
+                : BlinkCircleButton(
                     icon: Icons.play_arrow,
                     label: 'Enable breaks',
                     onPressed: bridge.enableBreaks,
                   ),
-                Expanded(
-                  child: Text(
-                    'Blink',
-                    textAlign: TextAlign.center,
-                    style: BlinkType.action.copyWith(color: t.text1),
-                  ),
-                ),
-                BlinkCircleButton(
-                  icon: muted ? Icons.volume_off : Icons.volume_up,
-                  label: muted ? 'Turn sound on' : 'Mute break sound',
-                  onPressed: () => _toggleSound(d),
-                ),
-              ],
+            trailing: BlinkCircleButton(
+              icon: muted ? Icons.volume_off : Icons.volume_up,
+              label: muted ? 'Turn sound on' : 'Mute break sound',
+              onPressed: () => _toggleSound(d),
             ),
           ),
         ),
-        Expanded(child: _content(s, d, view, now)),
+        Expanded(
+          child: Padding(
+            padding: insets.copyWith(top: 0),
+            child: _content(s, d, view, now),
+          ),
+        ),
       ],
     );
   }
@@ -163,23 +158,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _content(Status s, Settings d, HomeView view, DateTime now) {
     final t = context.tokens;
     final bridge = ref.read(uiBridgeProvider);
-    final title = Padding(
-      padding: const EdgeInsets.fromLTRB(0, 2, 0, 14),
-      child: Semantics(
-        header: true,
-        liveRegion: true,
-        child: Text(
-          view.title,
-          textAlign: TextAlign.center,
-          style: BlinkType.title.copyWith(color: t.text1),
-        ),
+    final landscape = context.layoutClass == LayoutClass.landscape;
+    Widget title() => Semantics(
+      header: true,
+      liveRegion: true,
+      child: Text(
+        view.title,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: BlinkType.title.copyWith(color: t.text1),
       ),
     );
-    Widget hero({double? height = 254}) => BlinkCard(
-      padding: EdgeInsets.zero,
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
+    final asleep = !s.breaksEnabled;
+    // The arc card takes whatever height is left, so Home never scrolls
+    // and never leaves a gap; its contents scale down on short screens.
+    final hero = BlinkCard(
+      padding: const EdgeInsets.all(14),
+      innerGradient: asleep ? mascotStage(context) : null,
+      child: SizedBox.expand(
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(
@@ -190,17 +187,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 value: view.value,
                 caption: view.caption,
                 mode: view.mode,
+                size: 196,
+                center: asleep
+                    ? Column(
+                        children: [
+                          const SizedBox(height: 34),
+                          const BlinkMascot(
+                            pose: MascotPose.asleep,
+                            size: 98,
+                            semanticLabel: 'Blink is asleep',
+                          ),
+                          Text(
+                            view.caption,
+                            style: BlinkType.caption.copyWith(
+                              fontSize: 9,
+                              color: t.text2,
+                            ),
+                          ),
+                        ],
+                      )
+                    : null,
               ),
-              Transform.translate(
-                offset: const Offset(0, -12),
-                child: _IntervalRow(settings: d, view: view),
-              ),
+              const SizedBox(height: 4),
+              _IntervalRow(settings: d, view: view, enabled: s.breaksEnabled),
             ],
           ),
         ),
       ),
     );
-    final action = !s.breaksEnabled
+    // A missing permission takes the action's place until it is allowed:
+    // one call to action, never a second card.
+    final fix = _permissionFix(ref.watch(permissionsProvider).value, d, bridge);
+    final action = fix != null && s.breaksEnabled
+        ? BlinkActionPill(
+            label: fix.$1,
+            icon: Icons.arrow_forward,
+            onPressed: fix.$2,
+          )
+        : !s.breaksEnabled
         ? BlinkActionPill(
             label: 'Enable',
             icon: Icons.power_settings_new,
@@ -214,59 +238,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPressed: bridge.startBreakNow,
           )
         : null;
-    final cards = _Cards(status: s, settings: d, now: now);
-    final bottom = tabBarClearance(context);
+    final tiles = _Cards(status: s, settings: d, now: now);
+    const gap = SizedBox(height: BlinkSpace.gap);
 
-    if (!context.isWide) {
-      return ListView(
-        controller: TabScroll.of(context),
-        padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
-        children: [
-          title,
-          const _PermissionNote(),
-          hero(),
-          const SizedBox(height: 10),
-          ?action,
-          const SizedBox(height: 10),
-          cards,
-        ],
+    if (landscape) {
+      return Padding(
+        padding: const EdgeInsets.only(top: BlinkSpace.gap),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: 250, child: hero),
+            const SizedBox(width: BlinkSpace.gap),
+            // The action on the hero's top line, the tiles on its bottom
+            // line; the spare height between them.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: action == null
+                    ? MainAxisAlignment.end
+                    : MainAxisAlignment.spaceBetween,
+                children: [?action, tiles],
+              ),
+            ),
+          ],
+        ),
       );
     }
-
-    // Wide (landscape or tablet): the arc holds the left pane at full
-    // height; title, action and cards scroll on the right.
-    final landscape = context.layoutClass == LayoutClass.landscape;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, landscape ? 16 : 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: landscape
-                    ? hero(height: null)
-                    : Column(children: [title, hero(height: 320)]),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ListView(
-                  controller: TabScroll.of(context),
-                  padding: EdgeInsets.only(bottom: landscape ? 0 : bottom),
-                  children: [
-                    if (landscape) title,
-                    const _PermissionNote(),
-                    ?action,
-                    const SizedBox(height: 10),
-                    cards,
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: title(),
         ),
-      ),
+        Expanded(child: hero),
+        if (action != null) ...[gap, action],
+        gap,
+        tiles,
+      ],
     );
   }
 }
@@ -373,41 +382,46 @@ final class HomeView {
 
 /// − Every N min +, or "Resumes at" while disabled for a time.
 class _IntervalRow extends ConsumerWidget {
-  const _IntervalRow({required this.settings, required this.view});
+  const _IntervalRow({
+    required this.settings,
+    required this.view,
+    required this.enabled,
+  });
 
   final Settings settings;
   final HomeView view;
+
+  /// Breaks on, from the live status (the saved setting can lag it).
+  final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final resumes = view.resumesAt;
-    final disabled = view.mode != ArcMode.counting && resumes == null
-        ? !settings.breaksEnabled
-        : false;
+    final disabled = !enabled && resumes == null;
     Widget middle(String top, String value) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          top,
-          style: BlinkType.caption.copyWith(fontSize: 12.5, color: t.text2),
-        ),
+        Text(top, style: BlinkType.caption.copyWith(color: t.text2)),
         Text(
           value,
-          style: BlinkType.body.copyWith(
+          style: BlinkType.label.copyWith(
             fontSize: 15,
-            height: 1.25,
             color: t.text1,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
     );
-    if (resumes != null) {
+    if (resumes != null || disabled) {
       return SizedBox(
-        width: 232,
+        width: 220,
         height: 40,
-        child: Center(child: middle('Resumes at', clockTime(resumes))),
+        child: Center(
+          child: resumes != null
+              ? middle('Resumes at', clockTime(resumes))
+              : middle('Breaks', 'Off'),
+        ),
       );
     }
     final f = settings.breakFrequencySeconds;
@@ -417,24 +431,22 @@ class _IntervalRow extends ConsumerWidget {
       ),
     );
     return SizedBox(
-      width: 232,
+      width: 220,
       height: 40,
       child: Row(
         children: [
           BlinkCircleButton(
             icon: Icons.remove,
             label: 'Shorter interval',
-            size: 40,
-            iconSize: 18,
-            onPressed: disabled ? null : () => step(-1),
+            size: 36,
+            onPressed: () => step(-1),
           ),
           Expanded(child: middle('Every', durationLabel(f))),
           BlinkCircleButton(
             icon: Icons.add,
             label: 'Longer interval',
-            size: 40,
-            iconSize: 18,
-            onPressed: disabled ? null : () => step(1),
+            size: 36,
+            onPressed: () => step(1),
           ),
         ],
       ),
@@ -469,73 +481,47 @@ class _Cards extends ConsumerWidget {
     final bridge = ref.read(uiBridgeProvider);
     final on = status.breaksEnabled;
     final until = status.disabledUntil;
-    final t = context.tokens;
     void go(int tab) => ref.read(shellTabProvider.notifier).go(tab);
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      mainAxisExtent: 118,
+    return Row(
       children: [
-        BlinkBentoCard(
-          icon: Icons.power_settings_new,
-          title: 'Breaks',
-          subtitle: on
-              ? 'On · every ${durationLabel(d.breakFrequencySeconds)}'
-              : until == null
-              ? 'Off'
-              : 'Off for ${minutesLabel(until.difference(now))}',
-          highlighted: on,
-          onTap: () => go(1),
-          trailing: BlinkToggle(
-            value: on,
-            onHighlight: on,
-            semanticLabel: 'Breaks',
-            onChanged: (v) =>
-                v ? bridge.enableBreaks() : bridge.disableBreaks(null),
+        Expanded(
+          child: BlinkBentoCard(
+            icon: Icons.power_settings_new,
+            title: 'Breaks',
+            subtitle: on
+                ? 'Every ${durationLabel(d.breakFrequencySeconds)}'
+                : until == null
+                ? 'Off'
+                : 'Off for ${minutesLabel(until.difference(now))}',
+            highlighted: on,
+            onTap: () => go(1),
+            trailing: BlinkToggle(
+              value: on,
+              small: true,
+              onHighlight: on,
+              semanticLabel: 'Breaks',
+              onChanged: (v) =>
+                  v ? bridge.enableBreaks() : bridge.disableBreaks(null),
+            ),
           ),
         ),
-        BlinkBentoCard(
-          icon: Icons.schedule,
-          title: 'Working hours',
-          subtitle: _hours(),
-          onTap: () => go(1),
-          trailing: BlinkToggle(
-            value: d.workingHoursEnabled,
-            semanticLabel: 'Working hours',
-            onChanged: on
-                ? (v) => ref.editSettings(
-                    (s) => s.copyWith(workingHoursEnabled: v),
-                  )
-                : null,
-          ),
-        ),
-        BlinkBentoCard(
-          icon: Icons.dark_mode,
-          title: 'Smart breaks',
-          subtitle: d.idleResetEnabled
-              ? 'After ${durationLabel(d.idleResetLengthSeconds)} away'
-              : 'Off',
-          onTap: () => go(3),
-          trailing: BlinkToggle(
-            value: d.idleResetEnabled,
-            semanticLabel: 'Smart breaks',
-            onChanged: (v) =>
-                ref.editSettings((s) => s.copyWith(idleResetEnabled: v)),
-          ),
-        ),
-        BlinkBentoCard(
-          icon: d.soundType == SoundType.none
-              ? Icons.volume_off
-              : Icons.volume_up,
-          title: 'Sound',
-          subtitle: soundLabels[d.soundType]!,
-          onTap: () => go(2),
-          trailing: Text(
-            '${(d.breakSoundVolume * 100).round()}%',
-            style: BlinkType.value.copyWith(fontSize: 20, color: t.text1),
+        const SizedBox(width: BlinkSpace.gap),
+        Expanded(
+          child: BlinkBentoCard(
+            icon: Icons.schedule,
+            title: 'Working hours',
+            subtitle: _hours(),
+            onTap: () => go(1),
+            trailing: BlinkToggle(
+              value: d.workingHoursEnabled,
+              small: true,
+              semanticLabel: 'Working hours',
+              onChanged: on
+                  ? (v) => ref.editSettings(
+                      (s) => s.copyWith(workingHoursEnabled: v),
+                    )
+                  : null,
+            ),
           ),
         ),
       ],
@@ -543,64 +529,19 @@ class _Cards extends ConsumerWidget {
   }
 }
 
-/// Non-modal note for a missing permission (PRD FR-UI-4).
-class _PermissionNote extends ConsumerWidget {
-  const _PermissionNote();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = ref.watch(permissionsProvider).value;
-    final d = ref.watch(savedSettingsProvider).value;
-    if (p == null || d == null) return const SizedBox.shrink();
-    final bridge = ref.read(uiBridgeProvider);
-    final (String text, VoidCallback fix)? note =
-        d.notificationType == NotificationType.popup && !p.overlay
-        ? (
-            'Popup breaks need permission to appear over other apps.',
-            bridge.openOverlaySettings,
-          )
-        : !p.notifications
-        ? (
-            'Notifications are off, so the status line and notification '
-                'breaks are hidden.',
-            bridge.openNotificationSettings,
-          )
-        : null;
-    if (note == null) return const SizedBox.shrink();
-    final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: BlinkCard(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                note.$1,
-                style: BlinkType.body.copyWith(fontSize: 13, color: t.text1),
-              ),
-            ),
-            const SizedBox(width: 8),
-            BlinkPressable(
-              onTap: note.$2,
-              semanticLabel: 'Fix',
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: t.solid,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Fix',
-                  style: BlinkType.label.copyWith(color: t.onSolid),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+/// The permission Home asks for in place of its action, with what opens
+/// it; null when nothing the current settings need is missing.
+(String, VoidCallback)? _permissionFix(
+  Permissions? p,
+  Settings d,
+  UiBridge bridge,
+) {
+  if (p == null) return null;
+  if (d.notificationType == NotificationType.popup && !p.overlay) {
+    return ('Allow Appear on top', bridge.openOverlaySettings);
   }
+  if (!p.notifications) {
+    return ('Turn on notifications', bridge.openNotificationSettings);
+  }
+  return null;
 }

@@ -62,7 +62,7 @@ void main() {
       jsonDecode(commands.settingsJson()) as Map<String, Object?>,
     );
     expect(saved.breakTitle, 'Look away');
-    expect(saved.breakLengthSeconds, 120);
+    expect(saved.breakLengthSeconds, 20);
     expect(
       driver.log.current.readAsStringSync(),
       contains('breakLengthSeconds'),
@@ -134,7 +134,8 @@ void main() {
     );
     final s = Settings.fromJson(jsonDecode(result) as Map<String, Object?>);
     expect(s.breakFrequencySeconds, 900);
-    expect(s.soundType, SoundType.ping);
+    // Ping is no longer shipped: it plays Blip.
+    expect(s.soundType, SoundType.blip);
     await expectLater(
       commands.importSettingsJson('[1]'),
       throwsFormatException,

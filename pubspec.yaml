@@ -24,8 +24,13 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # The welcome screen's lens and glass (lib/vendor/liquid_glass).
+  shaders:
+    - shaders/glass.frag
+    - shaders/lens.frag
   assets:
     - assets/sounds/
+    - assets/mascot/
     # Shown on About > Licences (lib/presentation/licenses.dart).
     - NOTICE
     - LICENSE
@@ -33,10 +38,14 @@ flutter:
     - lib/vendor/portal_labs/LICENSE
 
   fonts:
-    - family: Geist
+    - family: Urbanist
       fonts:
-        - asset: assets/fonts/Geist-Light.ttf
+        - asset: assets/fonts/Urbanist-Light.ttf
           weight: 300
-        - asset: assets/fonts/Geist-Regular.ttf
-        - asset: assets/fonts/Geist-Medium.ttf
+        - asset: assets/fonts/Urbanist-Regular.ttf
+        - asset: assets/fonts/Urbanist-Medium.ttf
           weight: 500
+        - asset: assets/fonts/Urbanist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Urbanist-Bold.ttf
+          weight: 700

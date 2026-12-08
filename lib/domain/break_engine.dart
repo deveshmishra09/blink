@@ -411,39 +411,43 @@ final class _Machine {
 
   // ---- Tick ----------------------------------------------------------------
 
-  /// `checkIdle`, including its side effect on [lockStart] (Study 4.2).
-  bool checkIdle(IdleState state) {
-    if (state == IdleState.locked) {
-      final start = lockStart;
-      if (start == null) {
-        lockStart = now;
-        return false;
-      }
-      return _secondsBetween(now, start).round() > idleResetSeconds;
-    }
-    lockStart = null;
-    if (!settings.idleResetEnabled) return false;
-    return state == IdleState.idle;
-  }
+  /// Longer than this between two ticks means the screen was off: ticks
+  /// run every second while it is on.
+  static const double awayGapSeconds = 3;
 
-  bool checkShouldHaveBreak(IdleState idle) {
+  /// After an unlock a break waits at least this long, so the phone can be
+  /// used for what it was picked up for.
+  static const Duration unlockGrace = Duration(seconds: 30);
+
+  bool checkShouldHaveBreak() {
     final inHours = inWorkingHoursAt(now, settings);
-    final isIdle = checkIdle(idle);
-    return !havingBreak && settings.breaksEnabled && inHours && !isIdle;
+    return !havingBreak && settings.breaksEnabled && inHours;
   }
 
   void tick(IdleState idle, bool inCall) {
     checkDisableTimeout();
     try {
-      _desktopTick(idle, inCall);
+      _screenTimeTick(idle, inCall);
       _advanceSession(inCall);
     } finally {
       lastTick = now;
     }
   }
 
-  /// `tick()` in breaks.ts, steps 1 to 7 (Study 4.4).
-  void _desktopTick(IdleState idle, bool inCall) {
+  /// Moves the countdown and "since last break" on by [d]: time away from
+  /// the phone does not count.
+  void _pause(Duration d) {
+    if (d <= Duration.zero) return;
+    breakTime = breakTime?.add(d);
+    lastCompletedBreakTime = lastCompletedBreakTime.add(d);
+  }
+
+  /// Screen-time counting. Blink counts only while the phone is unlocked
+  /// and in use: time with the screen off (no ticks) or on the lock screen
+  /// pauses the countdown. Away for the rest length (unless Never reset)
+  /// starts it again in full; a break that would be due at the unlock
+  /// waits [unlockGrace]. Working hours as on desktop.
+  void _screenTimeTick(IdleState idle, bool inCall) {
     final previous = lastTick;
     final inHours = inWorkingHoursAt(now, settings);
     final wasInHours = previous != null
@@ -453,31 +457,36 @@ final class _Machine {
       resetTimeSinceLastBreak('Reset time since last break [working-hours]');
     }
 
-    final shouldHaveBreak = checkShouldHaveBreak(idle);
-
-    final gap = previous != null ? _secondsBetween(now, previous) : 0.0;
-    final lock = lockStart;
-    final lockSeconds = lock != null ? _secondsBetween(now, lock) : null;
-
-    if (gap > breakSeconds) {
-      lockStart = null;
-      breakTime = null;
-      resetTimeSinceLastBreak('Break auto-detected via system suspension');
-    } else if (lock != null && lockSeconds! > breakSeconds) {
-      idleStart = null;
-      lockStart = null;
-    } else if (gap > idleResetSeconds) {
-      if (idleStart == null) {
-        lockStart = null;
-        idleStart = previous;
+    final locked = idle == IdleState.locked;
+    if (previous != null) {
+      final gap = _secondsBetween(now, previous);
+      if (locked || gap > awayGapSeconds) {
+        lockStart ??= previous;
+        if (!havingBreak) _pause(now.difference(previous));
       }
-      scheduleNextBreak();
+    }
+    final start = lockStart;
+    if (!locked && start != null) {
+      lockStart = null;
+      final away = _secondsBetween(now, start);
+      if (!havingBreak &&
+          settings.idleResetEnabled &&
+          away >= idleResetSeconds) {
+        idleStart = start;
+        scheduleNextBreak();
+      } else if (!havingBreak) {
+        final due = breakTime;
+        final earliest = now.add(unlockGrace);
+        if (due != null && due.isBefore(earliest)) {
+          breakTime = earliest;
+          log('Break waits after unlock [until=${clockTime(earliest)}]');
+        }
+      }
     }
 
+    final shouldHaveBreak = checkShouldHaveBreak();
+
     if (!shouldHaveBreak && !havingBreak && breakTime != null) {
-      if (checkIdle(idle)) {
-        idleStart = now.subtract(Duration(seconds: idleResetSeconds));
-      }
       breakTime = null;
       return;
     }
