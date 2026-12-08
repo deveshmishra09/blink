@@ -13,6 +13,9 @@ import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.devzshx.blink.pigeon.AppInfo
 import com.devzshx.blink.pigeon.PermissionState
 import com.devzshx.blink.pigeon.SystemApi
@@ -39,6 +42,24 @@ class MainActivity : FlutterActivity() {
     ServiceState(this).quit = false
     if (!BreakService.running) BreakService.start(this)
     pendingRoute = routeOf(intent)
+    hideNavigationBar()
+  }
+
+  /** The bar comes back after a swipe or a dialog: hide it again when Blink has the screen. */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) hideNavigationBar()
+  }
+
+  /**
+   * Hides the navigation (gesture) bar while Blink is open; the status bar stays. A deliberate swipe in from the
+   * edge shows it for a moment, as in full-screen apps.
+   */
+  private fun hideNavigationBar() {
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      hide(WindowInsetsCompat.Type.navigationBars())
+    }
   }
 
   /** singleTask: a tile long-press or notification tap while open. */

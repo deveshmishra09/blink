@@ -160,6 +160,9 @@ class BreakScreen extends StatelessWidget {
     final scale = still ? 1.0 : .82 + .18 * eased;
     final size = MediaQuery.sizeOf(context);
     final landscape = size.width > size.height && size.height < 520;
+    // Under 360 tall the words need every line: the "Breathe in / out" cue
+    // goes (the disc still pulses with the breath).
+    final cramped = landscape && size.height < 360;
     final kicker = Text(
       intro
           ? 'Close your eyes'
@@ -355,8 +358,7 @@ class BreakScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        kicker,
-                        const SizedBox(height: 4),
+                        if (!cramped) ...[kicker, const SizedBox(height: 4)],
                         Flexible(
                           child: BreakWords(
                             child: Column(

@@ -19,21 +19,32 @@ import 'battery_notes.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _quit(BuildContext context, WidgetRef ref) async {
+  /// Stop Blink: asks first, then stops the break service (FR-BG-18) and
+  /// closes the app. Close, below it, only closes the screen.
+  Future<void> _stop(BuildContext context, WidgetRef ref) async {
     final confirmed = await showBlinkSheet<bool>(
       context,
-      title: 'Quit Blink?',
+      title: 'Stop Blink?',
       message: 'Breaks stop until you open Blink or restart the phone.',
       builder: (context) => BlinkConfirmBar(
         cancelLabel: 'Cancel',
         onCancel: () => Navigator.of(context).pop(false),
-        confirmLabel: 'Quit',
+        confirmLabel: 'Stop',
         onConfirm: () => Navigator.of(context).pop(true),
         destructive: true,
       ),
     );
     if (confirmed != true) return;
-    await ref.read(uiBridgeProvider).quit();
+    // The service stops itself as it quits, often before its reply gets
+    // back: never let a lost reply or an error keep Blink open.
+    try {
+      await ref
+          .read(uiBridgeProvider)
+          .quit()
+          .timeout(const Duration(seconds: 2));
+    } on Object catch (_) {
+      // Quit is saved by the engine before the service stops.
+    }
     await SystemNavigator.pop();
   }
 
@@ -81,7 +92,7 @@ class SettingsScreen extends ConsumerWidget {
         BlinkList(
           children: [
             BlinkListRow(
-              icon: Icons.visibility,
+              icon: Icons.stop_circle_outlined,
               title: 'End breaks early',
               subtitle: 'Slide to end',
               trailing: BlinkToggle(
@@ -184,11 +195,17 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: 'Version, licences, logs',
               onTap: () => pushPage(context, const AboutScreen()),
             ),
+            const BlinkListRow(
+              icon: Icons.close_rounded,
+              title: 'Close',
+              subtitle: 'Breaks keep running',
+              onTap: SystemNavigator.pop,
+            ),
             BlinkListRow(
-              icon: Icons.logout,
-              title: 'Quit',
-              subtitle: 'Stop until you open it',
-              onTap: () => _quit(context, ref),
+              icon: Icons.power_settings_new_rounded,
+              title: 'Stop Blink',
+              subtitle: 'No breaks until you open it',
+              onTap: () => _stop(context, ref),
             ),
           ],
         ),

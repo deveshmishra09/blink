@@ -102,6 +102,8 @@ class BreakService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   private fun goForeground(status: StatusMessage?) {
+    // A fresh start shows the status again, even if it was swiped away.
+    ServiceState(this).statusDismissed = false
     ServiceCompat.startForeground(
       this,
       Notifier.STATUS_ID,

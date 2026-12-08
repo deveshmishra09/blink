@@ -96,6 +96,13 @@ class EngineHub(private val context: Context, private val scope: CoroutineScope)
     callback: (Result<T>) -> Unit,
     block: suspend EngineCommandHandler.() -> T,
   ) {
+    // After a Quit nothing the closing screen still asks for (a status
+    // read, a settings refresh) may start the service again; only a new
+    // launch clears the flag (MainActivity.onCreate).
+    if (ServiceState(context).quit) {
+      callback(Result.failure(FlutterError("quit", "Blink was quit", null)))
+      return
+    }
     if (!BreakService.running) BreakService.start(context)
     gate.run(name, { requireNotNull(handler) { "engine detached" }.block() }, callback)
   }

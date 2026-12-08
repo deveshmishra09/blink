@@ -21,11 +21,17 @@ class Notifier(private val context: Context) {
 
   fun createChannels() {
     val system = context.getSystemService(NotificationManager::class.java)
+    // A channel's importance is fixed once created: the quiet status
+    // channel replaces the old one.
+    system.deleteNotificationChannel(OLD_STATUS)
     system.createNotificationChannels(
       listOf(
-        NotificationChannel(STATUS, "Status", NotificationManager.IMPORTANCE_LOW).apply {
+        // Lowest importance: no sound, no status-bar icon, collapsed at
+        // the foot of the shade.
+        NotificationChannel(STATUS, "Status", NotificationManager.IMPORTANCE_MIN).apply {
           setShowBadge(false)
           setSound(null, null)
+          enableVibration(false)
         },
         NotificationChannel(BREAKS, "Breaks", NotificationManager.IMPORTANCE_HIGH).apply {
           setSound(null, null)
@@ -44,8 +50,14 @@ class Notifier(private val context: Context) {
         .setSmallIcon(R.drawable.ic_stat_blink)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
+        .setSilent(true)
+        .setPriority(NotificationCompat.PRIORITY_MIN)
         .setShowWhen(false)
         .setCategory(NotificationCompat.CATEGORY_STATUS)
+        .setDeleteIntent(dismissed())
+        // The shade tints the icon's circle with this (the status bar keeps
+        // it white, as Android requires): the mascot's pink.
+        .setColor(BRAND_COLOR)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentIntent(openApp(REQUEST_OPEN))
     if (status == null) {
@@ -68,8 +80,23 @@ class Notifier(private val context: Context) {
     return builder.build()
   }
 
-  /** Re-posted on every change, so a dismissed notification returns (FR-BG-17). */
-  fun postStatus(status: StatusMessage) = post(STATUS_ID, status(status))
+  /**
+   * Re-posted on every change. Android 14 and later let the user swipe it
+   * away: then it stays away until the service next starts, instead of
+   * returning a minute later.
+   */
+  fun postStatus(status: StatusMessage) {
+    if (ServiceState(context).statusDismissed) return
+    post(STATUS_ID, status(status))
+  }
+
+  private fun dismissed(): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      REQUEST_DISMISSED,
+      Intent(context, StatusDismissedReceiver::class.java),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
   /** FR-NOT-1: notification-mode break, auto-closing after 5 s. */
   fun breakNotice(title: String, body: String) =
@@ -174,10 +201,14 @@ class Notifier(private val context: Context) {
     )
 
   companion object {
-    const val STATUS = "status"
+    const val STATUS = "status_quiet"
+    private const val OLD_STATUS = "status"
     const val BREAKS = "breaks"
     const val NATURAL = "natural_breaks"
     const val SERVICE = "service"
+
+    /** The mascot's magenta-pink, sampled from its art. */
+    private const val BRAND_COLOR = 0xFFE36FE8.toInt()
 
     const val STATUS_ID = 1
     const val BREAK_ID = 2
@@ -197,5 +228,6 @@ class Notifier(private val context: Context) {
     private const val REQUEST_SETTINGS = 1
     private const val REQUEST_RESUME = 2
     private const val REQUEST_BREAK = 3
+    private const val REQUEST_DISMISSED = 4
   }
 }

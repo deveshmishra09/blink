@@ -1,5 +1,6 @@
 import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
+import 'package:blink/presentation/about/about_screen.dart' show privacyUrl;
 import 'package:blink/presentation/widgets/blink.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -246,6 +247,10 @@ void main() {
     final bridge = FakeBridge();
     await pumpWith(tester, bridge);
     await openAbout(tester);
+    await reveal(tester, find.text('Privacy policy'));
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pump();
+    await reveal(tester, find.text('Import settings'));
     await tester.tap(find.text('Import settings'));
     await tester.pumpAndSettle();
     expect(find.text('Settings imported'), findsOneWidget);
@@ -263,10 +268,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share logs'));
     bridge.fileResult = null;
+    await reveal(tester, find.text('Import settings'));
     await tester.tap(find.text('Import settings'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not import that file'), findsOneWidget);
-    expect(bridge.calls, ['import', 'export', 'shareLogs', 'import']);
+    expect(bridge.calls, [
+      'openUrl $privacyUrl',
+      'import',
+      'export',
+      'shareLogs',
+      'import',
+    ]);
   });
 
   testWidgets('F06 every Disable duration reaches the engine', (tester) async {

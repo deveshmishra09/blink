@@ -92,7 +92,9 @@ class _GlassEngine {
     // a wide window shows only the dome's top edge: its centre sits below the page
     cy0 = wide ? height + r0 * 0.6 : height;
     cy1 = wide ? 0.58 * height : 0.469 * height;
-    cx = wide ? width * 0.3 : width / 2;
+    // a wide window starts centred and moves the sphere left as it rises, making room for the words on the right
+    cxGate = width / 2;
+    cxOpen = wide ? width * 0.3 : width / 2;
     // the plume's unit: in a wide window sized from the height, so stickers stay readable
     pu = wide ? math.max(u, height / 620) : u;
     travel = cy0 - cy1;
@@ -100,12 +102,15 @@ class _GlassEngine {
     // a small bounce on landing; none when the system asks for less motion
     _pSpring = reduceMotion ? _Spring(30, 160, 1) : _Spring(15, 120, 1.05);
     _xSpring = reduceMotion ? _Spring(30, 160, 1) : _Spring(15, 120, 1.05);
+    // a wide window's sideways move, after the rise: settles in about half a second, no bounce
+    _sSpring = _Spring(26, 170, 1);
+    shift = open && wide ? 1 : 0;
     // the plume runs in reference points, so stickers, forces and the plume's reach scale with the sphere
     orbs = OrbField(
       width / pu,
       height / pu,
       theme.returnMode,
-      cx / pu,
+      cxGate / pu,
       reach: wide ? math.min(1.0, (cy1 / pu - 40) / 620) : 1,
     );
   }
@@ -115,8 +120,21 @@ class _GlassEngine {
   /// Wider than tall (Blink): see the constructor.
   final bool wide;
   final CookbookTheme theme;
-  late final double ut, pu, r0, r1, rf, cy0, cy1, cx, travel;
-  late final _Spring _pSpring, _xSpring;
+  late final double ut, pu, r0, r1, rf, cy0, cy1, cxGate, cxOpen, travel;
+  late final _Spring _pSpring, _xSpring, _sSpring;
+
+  /// A wide window: 0 = sphere and plume centred, 1 = moved left for the words. Runs after the rise, never with it.
+  double shift = 0;
+  double _sV = 0;
+
+  /// Moves the sphere and plume to the open side, or back to the centre.
+  void slide(bool open) {
+    _sSpring.target = open && wide ? 1 : 0;
+    _sSpring.active = true;
+  }
+
+  /// How far the plume is drawn off its centred place.
+  double get plumeDx => cx - cxGate;
   late final OrbField orbs;
 
   double p; // 0 = gate, 1 = open (past 1: thrown above it)
@@ -135,6 +153,9 @@ class _GlassEngine {
   int _warm = 0;
 
   double get cy => cy0 + (cy1 - cy0) * p;
+
+  /// The sphere's centre line: the gate's place, moved toward the open one by [shift] (the same in portrait).
+  double get cx => cxGate + (cxOpen - cxGate) * shift;
 
   /// The open copy's top: the original's place, or a wide window's column, centred with the action under it.
   double get openTop => wide
@@ -159,13 +180,18 @@ class _GlassEngine {
       cxOff = x;
       _cxV = v;
     }
+    if (_sSpring.active) {
+      final (x, v) = _sSpring.step(shift, _sV, frameMs / 1000);
+      shift = x;
+      _sV = v;
+    }
     _sphere(frameMs, onShown);
     final swallowed = orbs.step(
       frameMs / 1000,
       mode,
       cy1 / pu,
       touchOn,
-      touchX / pu,
+      (touchX - plumeDx) / pu,
       touchY / pu,
       _windX / pu,
       _windY / pu,
@@ -356,6 +382,7 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
   _GlassEngine? _engine;
   final _frame = ValueNotifier<int>(0);
   late final Ticker _ticker;
+  bool _pendingShow = false;
   Duration _last = Duration.zero;
 
   late final _shown = AnimationController(vsync: this);
@@ -422,12 +449,12 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
     if (engine == null) return;
     engine.step(ms, (up) {
       if (up) {
-        _shown.animateTo(
-          1,
-          duration: const Duration(milliseconds: 520),
-          curve: const Cubic(0.23, 1, 0.32, 1),
-        );
+        // a wide window first moves the sphere aside; the words follow once it is nearly there
+        engine.slide(true);
+        _pendingShow = true;
       } else {
+        _pendingShow = false;
+        engine.slide(false);
         _shown.animateTo(
           0,
           duration: const Duration(milliseconds: 240),
@@ -435,6 +462,14 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
         );
       }
     });
+    if (_pendingShow && (!engine.wide || engine.shift > 0.8)) {
+      _pendingShow = false;
+      _shown.animateTo(
+        1,
+        duration: const Duration(milliseconds: 520),
+        curve: const Cubic(0.23, 1, 0.32, 1),
+      );
+    }
     _frame.value++;
   }
 
@@ -654,10 +689,11 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
       fontWeight: FontWeight.w500,
     );
     final fs = 32 * sx;
-    // Blink: where each block goes. Portrait keeps the original's places; a wide window puts the gate copy over the
-    // sphere's half and the open copy, then the action, in the right-hand column.
+    // Blink: where each block goes. Portrait keeps the original's places; a wide window centres the gate copy and
+    // puts the open copy, then the action, in the right-hand column.
     final w = engine.width;
-    final gateW = engine.wide ? engine.cx * 2 : w;
+    // the gate is centred in every window (the sphere only moves aside once open)
+    final gateW = w;
     final wordSize = engine.wide ? math.min(0.4 * h, 0.32 * w) : 230 * u;
     final wordTop = engine.wide
         ? math.max(0.0, (engine.cy0 - engine.r0 - wordSize) / 2)
@@ -666,6 +702,8 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
     final openL = engine.wide ? w * 0.55 : 0.0;
     final openR = engine.wide ? 24.0 : 0.0;
     final openTop = engine.openTop;
+    // a wide window brings the open copy in from the right as the sphere moves left
+    double slideIn(double v) => engine.wide ? (1 - v) * 56 * sx : 0;
     return [
       // gate copy: fade + defocus, driven by where the drag is
       Positioned(
@@ -741,10 +779,13 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
         top: openTop,
         child: AnimatedBuilder(
           animation: _shown,
-          builder: (context, child) => _Soft(
-            fade: _shown.value,
-            soften: (1 - _shown.value) * 14,
-            child: child!,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(slideIn(_shown.value), 0),
+            child: _Soft(
+              fade: _shown.value,
+              soften: (1 - _shown.value) * 14,
+              child: child!,
+            ),
           ),
           child: Column(
             children: [
@@ -778,13 +819,16 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
         top: openTop + 76 * sx,
         height: 38 * sx,
         child: AnimatedBuilder(
-          animation: Listenable.merge([_thirdFade, _thirdSoft, _wipe]),
-          builder: (context, _) => _WipeLine(
-            text: copy.phrases[_phrase],
-            style: body,
-            fade: _thirdFade.value,
-            soften: _thirdSoft.value,
-            wipe: _wipe.value,
+          animation: Listenable.merge([_shown, _thirdFade, _thirdSoft, _wipe]),
+          builder: (context, _) => Transform.translate(
+            offset: Offset(slideIn(_shown.value), 0),
+            child: _WipeLine(
+              text: copy.phrases[_phrase],
+              style: body,
+              fade: _thirdFade.value,
+              soften: _thirdSoft.value,
+              wipe: _wipe.value,
+            ),
           ),
         ),
       ),
@@ -814,7 +858,10 @@ class _LiquidGlassScreenState extends State<LiquidGlassScreen>
             child: Opacity(
               opacity: v.clamp(0.0, 1.0),
               child: Transform.translate(
-                offset: Offset(0, (1 - v) * 10 * s),
+                // from the right with the words in a wide window, else up from below
+                offset: engine.wide
+                    ? Offset((1 - v) * 56 * s, 0)
+                    : Offset(0, (1 - v) * 10 * s),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: _interpColor(
@@ -936,8 +983,14 @@ class _OrbPainter extends CustomPainter {
   final List<ui.Image?> images;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      engine.orbs.paint(canvas, images, engine.pu);
+  void paint(Canvas canvas, Size size) {
+    // the plume moves with the sphere in a wide window
+    canvas
+      ..save()
+      ..translate(engine.plumeDx, 0);
+    engine.orbs.paint(canvas, images, engine.pu);
+    canvas.restore();
+  }
 
   @override
   bool shouldRepaint(_OrbPainter old) =>

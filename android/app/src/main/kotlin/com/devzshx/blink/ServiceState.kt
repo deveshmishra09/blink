@@ -31,10 +31,16 @@ class ServiceState(context: Context) {
     get() = prefs.getBoolean(KEY_STOPPED_NOTICE, false)
     set(value) = prefs.edit { putBoolean(KEY_STOPPED_NOTICE, value) }
 
+  /** The user swiped the status notification away (Android 14+). */
+  var statusDismissed: Boolean
+    get() = prefs.getBoolean(KEY_STATUS_DISMISSED, false)
+    set(value) = prefs.edit { putBoolean(KEY_STATUS_DISMISSED, value) }
+
   private companion object {
     const val KEY_AUTO_LAUNCH = "autoLaunch"
     const val KEY_QUIT = "quit"
     const val KEY_WAS_RUNNING = "wasRunning"
     const val KEY_STOPPED_NOTICE = "stoppedNoticePosted"
+    const val KEY_STATUS_DISMISSED = "statusDismissed"
   }
 }

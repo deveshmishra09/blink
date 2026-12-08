@@ -9,6 +9,7 @@ import 'package:blink/domain/settings.dart';
 import 'package:blink/domain/status.dart';
 import 'package:blink/overlay_main.dart';
 import 'package:blink/platform/overlay_bridge.dart';
+import 'package:blink/presentation/about/developer_screen.dart';
 import 'package:blink/presentation/app.dart';
 import 'package:blink/presentation/edit.dart';
 import 'package:blink/presentation/providers.dart';
@@ -85,8 +86,11 @@ Future<void> _app(
   Settings saved = Settings.defaults,
   String? tab,
   String? then,
+  List<String> path = const [],
+  double width = 412,
+  double height = 915,
 }) async {
-  _phone(tester);
+  _phone(tester, width: width, height: height);
   _brightness(tester, b);
   WidgetsApp.debugAllowBannerOverride = false;
   addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
@@ -111,6 +115,22 @@ Future<void> _app(
     await tester.tap(find.bySemanticsLabel(RegExp('^$then')).first);
     await tester.pumpAndSettle();
   }
+  // Rows further down a page: scroll each into view, then open it.
+  for (final label in path) {
+    final row = find.text(label);
+    await reveal(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+  // Decode bundled images (the developer avatar) before the snapshot.
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+    final ctx = find.byType(Scaffold).evaluate().last;
+    await precacheImage(const AssetImage(developerAvatar), ctx);
+  });
+  await tester.pumpAndSettle();
 }
 
 Future<void> _overlay(
@@ -155,6 +175,19 @@ void main() {
         _app(t, b, saved: hours, tab: 'Schedule', then: 'Wednesday'),
     'look': (t, b) => _app(t, b, tab: 'Look'),
     'settings': (t, b) => _app(t, b, tab: 'Settings'),
+    'permissions': (t, b) =>
+        _app(t, b, tab: 'Settings', path: const ['Permissions']),
+    'about': (t, b) => _app(t, b, tab: 'Settings', path: const ['About Blink']),
+    'developer': (t, b) =>
+        _app(t, b, tab: 'Settings', path: const ['About Blink', 'Developer']),
+    'developer_land': (t, b) => _app(
+      t,
+      b,
+      tab: 'Settings',
+      path: const ['About Blink', 'Developer'],
+      width: 915,
+      height: 412,
+    ),
   };
   for (final b in Brightness.values) {
     for (final e in screens.entries) {

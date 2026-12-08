@@ -164,18 +164,20 @@ Status computeStatus(
       idleLine ??
       'Breaks enabled';
 
+  // Labelled, so the two modes read differently: a bare "25m" next to
+  // "Next break in 25 minutes" looked the same in both.
   String? compact;
   if (settings.trayTextEnabled && enabled && inHours && !having) {
     switch (settings.trayTextMode) {
       case TrayTextMode.timeToNextBreak:
         if (breakTime != null) {
           final left = breakTime.difference(now).inSeconds;
-          compact = compactDuration(left < 0 ? 0 : left);
+          compact = '${compactDuration(left < 0 ? 0 : left)} left';
         }
       case TrayTextMode.timeSinceLastBreak:
-        compact = compactDuration(
-          now.difference(state.lastCompletedBreakTime).inSeconds,
-        );
+        compact =
+            '${compactDuration(now.difference(state.lastCompletedBreakTime).inSeconds)} '
+            'since break';
     }
   }
 

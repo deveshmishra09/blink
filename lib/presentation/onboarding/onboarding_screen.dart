@@ -210,6 +210,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           label: action,
           icon: Icons.arrow_forward,
           blocked: blocked,
+          neutral: true,
           onPressed: _advance,
         ),
       ),
@@ -385,11 +386,8 @@ class _PermissionsCard extends ConsumerWidget {
             child: Container(
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
-                color: t.highlight,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.check, size: 16, color: t.onHighlight),
+              decoration: BoxDecoration(color: t.solid, shape: BoxShape.circle),
+              child: Icon(Icons.check, size: 16, color: t.onSolid),
             ),
           )
         : BlinkCircleButton(

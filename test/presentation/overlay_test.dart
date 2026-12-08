@@ -128,6 +128,32 @@ void main() {
     expect(bridge.pressed, [OverlayButton.end]);
   });
 
+  // The overlay lays out in design units (DesignScale), about 1.4 view
+  // pixels each here: 640 tall lays out near 457, 420 near 300.
+  for (final (height, cue) in [(640.0, true), (420.0, false)]) {
+    testWidgets('breathing cue on a ${height.toInt()} tall landscape screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize =
+          Size(1200, height) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.reset);
+      // Past the mascot intro, so the cue would read "Breathe ...".
+      final now = start.add(const Duration(seconds: 30));
+      final bridge = FakeOverlayBridge((
+        session: breaking(),
+        settings: Settings.defaults.copyWith(breakMascot: false),
+        fullScreen: true,
+      ));
+      await pumpOverlay(tester, bridge, () => now);
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        find.textContaining(RegExp(r'^Breathe( in| out)?$')),
+        cue ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('FR-OVL-5 card mode: Cancel break, then End break', (
     tester,
   ) async {

@@ -6,6 +6,7 @@ import 'package:blink/presentation/look/look_screen.dart';
 import 'package:blink/presentation/schedule/schedule_screen.dart';
 import 'package:blink/presentation/settings/settings_screen.dart';
 import 'package:blink/presentation/widgets/blink.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -297,7 +298,8 @@ void main() {
         'Status text',
         'Permissions',
         'About Blink',
-        'Quit',
+        'Close',
+        'Stop Blink',
       ]) {
         await reveal(tester, find.text(t).first);
         expect(find.text(t), findsWidgets, reason: t);
@@ -442,14 +444,36 @@ void main() {
       expect(find.textContaining('Autostart'), findsOneWidget);
     });
 
-    testWidgets('FR-BG-18 Quit asks first', (tester) async {
+    testWidgets('FR-BG-18 Stop Blink asks first, then stops', (tester) async {
       final bridge = await show(tester, const SettingsScreen());
-      await reveal(tester, find.text('Quit'));
-      await tester.tap(find.text('Quit'));
+      await reveal(tester, find.text('Stop Blink'));
+      await tester.tap(find.text('Stop Blink'));
       await tester.pumpAndSettle();
-      expect(find.text('Quit Blink?'), findsOneWidget);
+      expect(find.text('Stop Blink?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      expect(bridge.calls, isEmpty);
+      await tester.tap(find.text('Stop Blink'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop'));
+      await tester.pumpAndSettle();
+      expect(bridge.calls, ['quit']);
+    });
+
+    testWidgets('Close only closes the screen', (tester) async {
+      final popped = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          popped.add(call.method);
+          return null;
+        },
+      );
+      final bridge = await show(tester, const SettingsScreen());
+      await reveal(tester, find.text('Close'));
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(popped, contains('SystemNavigator.pop'));
       expect(bridge.calls, isEmpty);
     });
   });

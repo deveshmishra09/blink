@@ -5,11 +5,16 @@ import '../providers.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets/blink.dart';
+import '../widgets/toast.dart';
 import 'developer_screen.dart';
 import 'licenses_screen.dart';
 
 const String sourceUrl = 'https://github.com/deveshmishra09/blink';
 const String upstreamUrl = 'https://github.com/tom-james-watson/breaktimer-app';
+
+/// Placeholder until the policy page is hosted; Play needs the same URL
+/// in the store listing.
+const String privacyUrl = 'https://example.com/blink/privacy';
 
 /// About (PRD FR-UI-13), with Share logs and import or export (FR-SET-9).
 class AboutScreen extends ConsumerWidget {
@@ -87,6 +92,26 @@ class AboutScreen extends ConsumerWidget {
               title: 'Developer',
               subtitle: 'Who made Blink',
               onTap: () => pushPage(context, const DeveloperScreen()),
+            ),
+            BlinkListRow(
+              icon: Icons.privacy_tip_outlined,
+              title: 'Privacy policy',
+              subtitle: 'Blink collects nothing',
+              trailing: Icon(
+                Icons.north_east_rounded,
+                size: 18,
+                color: t.text2,
+              ),
+              onTap: () async {
+                final ok = await bridge.openUrl(privacyUrl);
+                if (!ok && context.mounted) {
+                  BlinkToast.error(
+                    context,
+                    'Can’t open the link',
+                    'No app here opens it',
+                  );
+                }
+              },
             ),
           ],
         ),

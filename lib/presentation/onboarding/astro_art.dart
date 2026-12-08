@@ -24,9 +24,10 @@ const CookbookTheme blinkNight = CookbookTheme(
     ink: Color(0xFFF4F4F3),
     hint: Color(0xC7F4F4F3),
     plus: Color(0xFFF4F4F3),
-    pillFrom: Color(0xFF2A2F29),
-    pillTo: Color(0xFFA9C2A0),
-    pillText: Color(0xFF11200F),
+    // neutral, not the highlight: onboarding comes before one is chosen
+    pillFrom: Color(0xFF2A2A2C),
+    pillTo: Color(0xFFF4F4F3),
+    pillText: Color(0xFF111113),
   ),
   darkStatusBarIcons: false,
   copy: CookbookCopy(

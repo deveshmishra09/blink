@@ -21,7 +21,7 @@ void main() {
     );
     expect(s.lines, ['Next break in 25 minutes']);
     expect(s.headline, 'Next break in 25 minutes');
-    expect(s.compactText, '25m');
+    expect(s.compactText, '25m left');
     expect(s.canStartBreakNow, isTrue);
   });
 
@@ -31,7 +31,7 @@ void main() {
       Settings.defaults.copyWith(trayTextMode: TrayTextMode.timeSinceLastBreak),
       now,
     );
-    expect(s.compactText, '1h10m');
+    expect(s.compactText, '1h10m since break');
   });
 
   test('timed disable', () {

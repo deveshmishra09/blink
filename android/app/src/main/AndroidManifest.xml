@@ -100,6 +100,9 @@
                 android:value="Schedules and shows user-configured rest breaks during the user's working hours" />
         </service>
         <receiver
+            android:name=".StatusDismissedReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>

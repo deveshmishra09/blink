@@ -637,11 +637,16 @@ class BlinkActionPill extends StatelessWidget {
     this.onPressed,
     this.quiet = false,
     this.blocked = false,
+    this.neutral = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
+
+  /// The knob in the pill's own ink instead of the highlight (onboarding,
+  /// before a highlight has been chosen).
+  final bool neutral;
 
   /// Drawn as unavailable but still tappable, so a tap can say what is
   /// missing (the permissions step).
@@ -683,13 +688,21 @@ class BlinkActionPill extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: quiet ? t.solid : t.highlight,
+                  color: quiet
+                      ? t.solid
+                      : neutral
+                      ? t.onSolid
+                      : t.highlight,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
                   size: 20,
-                  color: quiet ? t.onSolid : t.onHighlight,
+                  color: quiet
+                      ? t.onSolid
+                      : neutral
+                      ? t.solid
+                      : t.onHighlight,
                 ),
               ),
             ],
