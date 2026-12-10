@@ -10,9 +10,6 @@ import '../widgets/toast.dart';
 import 'developer_screen.dart';
 import 'licenses_screen.dart';
 
-const String sourceUrl = 'https://github.com/deveshmishra09/blink';
-const String upstreamUrl = 'https://github.com/tom-james-watson/breaktimer-app';
-
 /// Placeholder until the policy page is hosted; Play needs the same URL
 /// in the store listing.
 const String privacyUrl = 'https://example.com/blink/privacy';
@@ -68,20 +65,13 @@ class AboutScreen extends ConsumerWidget {
                     : 'Build: ${version.versionName} (${version.versionCode})',
                 style: BlinkType.label.copyWith(color: t.text1),
               ),
-              line('Source: $sourceUrl'),
-              line('Licence: GNU General Public License v3.0 or later'),
+              line('Concept Inspired from Break Timer developed by Tom Watson'),
+              line('Urbanist typeface by the Urbanist Project Authors, SIL Open Font License 1.1.'),
               line(
-                'Based on BreakTimer by Tom Watson, GPL-3.0-or-later '
-                '($upstreamUrl).',
+               'Mascot by ktnr.23 on Dribbble.',
               ),
               line(
-                'Urbanist typeface by the Urbanist Project Authors, SIL '
-                'Open Font License 1.1.',
-              ),
-              line('Mascot by ktnr.23 on Dribbble.'),
-              line(
-                'Sounds by pietix, soynoviembre and vadim_makes_sound on '
-                'Pixabay, and from BreakTimer.',
+                'Sounds by pietix, soynoviembre and vadim_makes_sound on Pixabay, and from Break Timer.',
               ),
             ],
           ),
